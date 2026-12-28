@@ -5,6 +5,7 @@
 import {
   I18N,
   MUSIC_PRESETS,
+  createDefaultState,
   loadState,
   saveState,
   loadAllPhotos,
@@ -12,16 +13,26 @@ import {
   deletePhotoRecord,
   parseMusicUrl,
   getTodayISO,
-  getActiveSession,
-  registerAccount,
-  loginAccount,
-  logoutAccount,
 } from './storage.js';
 import { AMBIENT_CHANNELS, ambientMixer } from './audio.js';
+import {
+  supabase,
+  getCloudSessionUser,
+  cloudSignUp,
+  cloudSignIn,
+  cloudSignOut,
+  fetchCloudWorkspace,
+  saveCloudWorkspace,
+  fetchCloudPhotos,
+  uploadCloudPhoto,
+  updateCloudPhotoStyle,
+  deleteCloudPhoto,
+} from './supabase-client.js';
 
-let currentAccount = getActiveSession();
-let state = loadState(currentAccount?.id || 'guest');
+let currentAccount = null; // { id, name, identifier, isCloud: true } | null
+let state = loadState('guest');
 let photos = [];
+let cloudSaveTimer = null;
 
 // Widget local UI states
 let taskFilter = 'today';
@@ -106,11 +117,44 @@ function currentOwnerId() {
   return currentAccount?.id || 'guest';
 }
 
+function setSaveDotState(mode, titleText) {
+  const dot = document.getElementById('saveStatusDot');
+  if (!dot) return;
+  dot.classList.remove('syncing', 'error');
+  if (mode === 'syncing') dot.classList.add('syncing');
+  else if (mode === 'error') dot.classList.add('error');
+  if (titleText) dot.title = titleText;
+}
+
+async function flushCloudSave() {
+  if (!currentAccount?.isCloud) return;
+  setSaveDotState('syncing', 'Syncing to Supabase...');
+  try {
+    await saveCloudWorkspace(currentAccount.id, state.profile?.name || currentAccount.name, state);
+    setSaveDotState(
+      'ok',
+      `Cloud Synced · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    );
+  } catch (err) {
+    console.warn('Cloud sync failed:', err);
+    setSaveDotState('error', 'Cloud sync error — saved locally');
+  }
+}
+
 function persist() {
   saveState(state, currentOwnerId());
-  const dot = document.getElementById('saveStatusDot');
-  if (dot) {
-    dot.title = `${t('saved')} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  if (currentAccount?.isCloud) {
+    setSaveDotState('syncing', 'Saving to cloud...');
+    if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(() => {
+      cloudSaveTimer = null;
+      flushCloudSave();
+    }, 650);
+  } else {
+    setSaveDotState(
+      'ok',
+      `${t('saved')} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    );
   }
 }
 
@@ -322,9 +366,29 @@ function readImageAsDataUrl(file) {
 
 async function handlePhotoUpload(file) {
   if (!file) return;
+  const caption = file.name.replace(/\.[^.]+$/, '') || 'My Study Photo';
   try {
+    if (currentAccount?.isCloud) {
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Photo must be under 5 MB for cloud storage.');
+        return;
+      }
+      showToast('Uploading photo to cloud...');
+      const cloudRecord = await uploadCloudPhoto(currentAccount.id, file, {
+        caption,
+        date: getTodayISO(),
+        style: 'polaroid',
+      });
+      photos.unshift(cloudRecord);
+      activePhotoIndex = 0;
+      state.profile.deskPhotoId = cloudRecord.id;
+      persist();
+      showToast('Photo synced to your cloud desk! ☁️');
+      renderPhotoWidget();
+      return;
+    }
+
     const dataUrl = await readImageAsDataUrl(file);
-    const caption = file.name.replace(/\.[^.]+$/, '') || 'My Study Photo';
     const record = {
       id: uid('photo'),
       ownerId: currentOwnerId(),
@@ -341,8 +405,8 @@ async function handlePhotoUpload(file) {
     persist();
     showToast('Photo added to your desk!');
     renderPhotoWidget();
-  } catch {
-    showToast('Could not read that image.');
+  } catch (err) {
+    showToast(err.message || 'Could not upload that image.');
   }
 }
 
@@ -422,7 +486,15 @@ function renderPhotoWidget() {
   el.querySelector('#toggleFrameStyleBtn')?.addEventListener('click', async () => {
     if (!current) return;
     current.style = current.style === 'arch' ? 'polaroid' : 'arch';
-    await savePhotoRecord(current);
+    if (current.isCloud) {
+      try {
+        await updateCloudPhotoStyle(current.id, current.style);
+      } catch (err) {
+        console.warn('Could not update cloud photo style:', err);
+      }
+    } else {
+      await savePhotoRecord(current);
+    }
     renderPhotoWidget();
   });
 
@@ -498,7 +570,17 @@ function initLightbox() {
       showToast('Keep at least one photo.');
       return;
     }
-    await deletePhotoRecord(activeLightboxPhotoId);
+    const target = photos.find((p) => p.id === activeLightboxPhotoId);
+    if (target?.isCloud) {
+      try {
+        await deleteCloudPhoto(target);
+      } catch (err) {
+        showToast(err.message || 'Could not delete cloud photo.');
+        return;
+      }
+    } else {
+      await deletePhotoRecord(activeLightboxPhotoId);
+    }
     photos = photos.filter((p) => p.id !== activeLightboxPhotoId);
     activePhotoIndex = 0;
     state.profile.deskPhotoId = photos[0]?.id;
@@ -1251,6 +1333,18 @@ function renderCalendarWidget() {
    ACCOUNT AUTHENTICATION, SWITCHING & BACKUP SYNC
    ========================================================================== */
 
+function userToAccount(user) {
+  if (!user) return null;
+  const email = user.email || '';
+  const name = user.user_metadata?.display_name || email.split('@')[0] || 'Study Desk';
+  return {
+    id: user.id,
+    name,
+    identifier: email,
+    isCloud: true,
+  };
+}
+
 function updateAccountPillUI() {
   const pill = document.getElementById('accountBtn');
   const avatar = document.getElementById('accountAvatar');
@@ -1261,7 +1355,7 @@ function updateAccountPillUI() {
     pill.classList.add('signed-in');
     avatar.textContent = (currentAccount.name || 'U').trim().slice(0, 1).toUpperCase();
     label.textContent = currentAccount.name;
-    pill.title = `${currentAccount.name} (${currentAccount.identifier})`;
+    pill.title = `${currentAccount.name} (${currentAccount.identifier}) · Supabase Cloud`;
   } else {
     pill.classList.remove('signed-in');
     avatar.textContent = '👤';
@@ -1272,7 +1366,9 @@ function updateAccountPillUI() {
 
 function setAuthTab(mode) {
   const errEl = document.getElementById('authError');
+  const infoEl = document.getElementById('authInfo');
   if (errEl) errEl.hidden = true;
+  if (infoEl) infoEl.hidden = true;
   document.querySelectorAll('#authTabs .seg-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.authTab === mode);
   });
@@ -1300,8 +1396,8 @@ function openAccountModal() {
   }
   const modal = document.getElementById('accountModal');
   document.getElementById('accountModalAvatar').textContent = (currentAccount.name || 'U').slice(0, 1).toUpperCase();
-  document.getElementById('accountModalName').textContent = currentAccount.name;
-  document.getElementById('accountModalIdentifier').textContent = currentAccount.identifier;
+  document.getElementById('accountModalName').textContent = state.profile?.name || currentAccount.name;
+  document.getElementById('accountModalIdentifier').textContent = `${currentAccount.identifier} · Supabase Cloud ☁️`;
 
   const totalCards = state.decks.reduce((s, d) => s + d.cards.length, 0);
   document.getElementById('accountModalStats').innerHTML = `
@@ -1318,15 +1414,51 @@ function closeAccountModal() {
   if (modal) modal.hidden = true;
 }
 
-async function reloadWorkspaceForCurrentAccount() {
+async function reloadWorkspaceForCurrentAccount({ seedState = null } = {}) {
   pauseTimer();
   timer.taskId = null;
   timer.label = null;
-  state = loadState(currentOwnerId());
-  if (currentAccount && (!state.profile.name || state.profile.name === 'My Study Home')) {
-    state.profile.name = currentAccount.name;
+
+  if (currentAccount?.isCloud) {
+    setSaveDotState('syncing', 'Loading from Supabase...');
+    try {
+      const remote = await fetchCloudWorkspace(currentAccount.id);
+      if (remote?.workspace_state && Object.keys(remote.workspace_state).length > 0) {
+        const defaults = createDefaultState();
+        state = {
+          ...defaults,
+          ...remote.workspace_state,
+          profile: {
+            ...defaults.profile,
+            ...(remote.workspace_state.profile || {}),
+            name: remote.workspace_state.profile?.name || remote.display_name || currentAccount.name,
+          },
+          music: { ...defaults.music, ...(remote.workspace_state.music || {}) },
+        };
+        saveState(state, currentAccount.id);
+      } else {
+        state = seedState ? JSON.parse(JSON.stringify(seedState)) : createDefaultState();
+        state.profile.name = currentAccount.name;
+        saveState(state, currentAccount.id);
+        await saveCloudWorkspace(currentAccount.id, state.profile.name, state);
+      }
+
+      const cloudPhotos = await fetchCloudPhotos(currentAccount.id);
+      const fallbackStarters = await loadAllPhotos('guest');
+      photos = cloudPhotos.length > 0 ? [...cloudPhotos, ...fallbackStarters.slice(0, 1)] : fallbackStarters;
+      setSaveDotState('ok', 'Cloud Synced ✓');
+    } catch (err) {
+      console.warn('Could not load cloud workspace, falling back to cache:', err);
+      state = loadState(currentAccount.id);
+      photos = await loadAllPhotos(currentAccount.id);
+      setSaveDotState('error', 'Offline cache active');
+    }
+  } else {
+    state = loadState('guest');
+    photos = await loadAllPhotos('guest');
+    setSaveDotState('ok', 'Saved locally');
   }
-  photos = await loadAllPhotos(currentOwnerId());
+
   const deskIdx = photos.findIndex((p) => p.id === state.profile.deskPhotoId);
   activePhotoIndex = deskIdx >= 0 ? deskIdx : 0;
   activeNoteId = state.notes[0]?.id || null;
@@ -1353,11 +1485,20 @@ function initAuthUI() {
   const authModal = document.getElementById('authModal');
   const accountModal = document.getElementById('accountModal');
   const errEl = document.getElementById('authError');
+  const infoEl = document.getElementById('authInfo');
 
   const showAuthErr = (msg) => {
+    if (infoEl) infoEl.hidden = true;
     if (!errEl) return;
     errEl.textContent = msg;
     errEl.hidden = false;
+  };
+
+  const showAuthInfo = (msg) => {
+    if (errEl) errEl.hidden = true;
+    if (!infoEl) return;
+    infoEl.textContent = msg;
+    infoEl.hidden = false;
   };
 
   document.getElementById('accountBtn')?.addEventListener('click', () => {
@@ -1393,26 +1534,32 @@ function initAuthUI() {
   document.getElementById('signInForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (errEl) errEl.hidden = true;
+    if (infoEl) infoEl.hidden = true;
+    const submitBtn = e.target.querySelector('button[type="submit"]');
     const fd = new FormData(e.target);
     try {
-      const acc = await loginAccount({
-        identifier: fd.get('identifier'),
+      if (submitBtn) submitBtn.disabled = true;
+      const user = await cloudSignIn({
+        email: fd.get('identifier'),
         password: fd.get('password'),
-        remember: Boolean(fd.get('remember')),
       });
-      currentAccount = acc;
+      currentAccount = userToAccount(user);
       e.target.reset();
       closeAuthModal();
       await reloadWorkspaceForCurrentAccount();
-      showToast(`Welcome back, ${acc.name}!`);
+      showToast(`Welcome back, ${currentAccount.name}! ☁️`);
     } catch (err) {
       showAuthErr(err.message || 'Sign in failed.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
   document.getElementById('signUpForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (errEl) errEl.hidden = true;
+    if (infoEl) infoEl.hidden = true;
+    const submitBtn = e.target.querySelector('button[type="submit"]');
     const fd = new FormData(e.target);
     const pw = String(fd.get('password') || '');
     const cpw = String(fd.get('confirmPassword') || '');
@@ -1421,26 +1568,52 @@ function initAuthUI() {
       return;
     }
     const importGuest = Boolean(fd.get('importGuest'));
+    const guestSnapshot = importGuest ? JSON.parse(JSON.stringify(state)) : null;
     try {
-      const acc = await registerAccount({
+      if (submitBtn) submitBtn.disabled = true;
+      const result = await cloudSignUp({
         name: fd.get('name'),
-        identifier: fd.get('identifier'),
+        email: fd.get('identifier'),
         password: pw,
-        importState: importGuest ? state : null,
-        importPhotos: importGuest ? photos : [],
       });
-      currentAccount = acc;
+      if (result.needsEmailConfirmation) {
+        showAuthInfo(
+          state.lang === 'fr'
+            ? 'Compte créé ! Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.'
+            : 'Account created! Please check your email inbox to confirm your address, then sign in.'
+        );
+        e.target.reset();
+        return;
+      }
+      currentAccount = userToAccount(result.user);
       e.target.reset();
       closeAuthModal();
-      await reloadWorkspaceForCurrentAccount();
-      showToast(`Account created! Welcome, ${acc.name} ✨`);
+      await reloadWorkspaceForCurrentAccount({ seedState: guestSnapshot });
+      showToast(`Cloud account created! Welcome, ${currentAccount.name} ✨`);
     } catch (err) {
       showAuthErr(err.message || 'Could not create account.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 
+  document.getElementById('cloudSyncNowBtn')?.addEventListener('click', async () => {
+    if (!currentAccount?.isCloud) return;
+    await flushCloudSave();
+    showToast('Synced to Supabase Cloud! ☁️');
+  });
+
   document.getElementById('signOutBtn')?.addEventListener('click', async () => {
-    logoutAccount();
+    try {
+      if (cloudSaveTimer) {
+        clearTimeout(cloudSaveTimer);
+        cloudSaveTimer = null;
+        await flushCloudSave();
+      }
+      await cloudSignOut();
+    } catch (err) {
+      console.warn('Sign out note:', err);
+    }
     currentAccount = null;
     closeAccountModal();
     await reloadWorkspaceForCurrentAccount();
@@ -1451,11 +1624,11 @@ function initAuthUI() {
   document.getElementById('exportBackupBtn')?.addEventListener('click', () => {
     const payload = {
       app: 'maison-detude',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       account: currentAccount ? { name: currentAccount.name, identifier: currentAccount.identifier } : null,
       state,
-      photos,
+      photos: photos.filter((p) => !p.isCloud),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1476,20 +1649,31 @@ function initAuthUI() {
       const text = await file.text();
       const parsed = JSON.parse(text);
       if (!parsed.state) throw new Error('Invalid backup file');
-      state = { ...loadState(currentOwnerId()), ...parsed.state };
+      state = { ...createDefaultState(), ...parsed.state };
       persist();
-      if (Array.isArray(parsed.photos)) {
-        for (const p of parsed.photos) {
-          await savePhotoRecord({ ...p, id: `${currentOwnerId()}-${p.id}`, ownerId: currentOwnerId() });
-        }
-      }
+      if (currentAccount?.isCloud) await flushCloudSave();
       await reloadWorkspaceForCurrentAccount();
       closeAccountModal();
-      showToast('Backup restored to your account!');
+      showToast('Backup restored & synced!');
     } catch {
       showToast('Invalid backup JSON file.');
     } finally {
       e.target.value = '';
+    }
+  });
+
+  // Automatically pick up auth session changes (e.g., after email confirmation redirect)
+  supabase.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' && session?.user) {
+      const nextAcc = userToAccount(session.user);
+      if (!currentAccount || currentAccount.id !== nextAcc.id) {
+        currentAccount = nextAcc;
+        closeAuthModal();
+        await reloadWorkspaceForCurrentAccount();
+      }
+    } else if (event === 'SIGNED_OUT' && currentAccount) {
+      currentAccount = null;
+      await reloadWorkspaceForCurrentAccount();
     }
   });
 }
@@ -1534,9 +1718,12 @@ function initKeyboardShortcuts() {
 }
 
 async function bootstrap() {
-  photos = await loadAllPhotos(currentOwnerId());
-  const deskIdx = photos.findIndex((p) => p.id === state.profile.deskPhotoId);
-  activePhotoIndex = deskIdx >= 0 ? deskIdx : 0;
+  try {
+    const user = await getCloudSessionUser();
+    currentAccount = userToAccount(user);
+  } catch {
+    currentAccount = null;
+  }
 
   // Theme swatches
   document.querySelectorAll('.theme-swatch').forEach((btn) => {
@@ -1636,25 +1823,16 @@ async function bootstrap() {
     renderCalendarWidget();
   });
 
-  applyTheme(state.theme || 'library');
-  applyGlow(state.glow || 'radiant');
   initPointerGlow();
-  applyStaticI18n();
-  updateAccountPillUI();
   initAuthUI();
   updateClock();
   setInterval(updateClock, 15000);
-  updateTimerUI();
   initLightbox();
   initMusicWidget();
   initKeyboardShortcuts();
 
-  // Render all desktop widgets simultaneously in one view!
-  renderPhotoWidget();
-  renderTasksWidget();
-  renderNotesWidget();
-  renderFlashcardsWidget();
-  renderCalendarWidget();
+  // Load either Supabase cloud workspace or Guest local desk, then render all 6 widgets!
+  await reloadWorkspaceForCurrentAccount();
 
   // Prompt Sign In / Create Account on first visit when not signed in
   if (!currentAccount && !sessionStorage.getItem('maison_etude_guest_ok')) {
