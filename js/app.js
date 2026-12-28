@@ -12,10 +12,15 @@ import {
   deletePhotoRecord,
   parseMusicUrl,
   getTodayISO,
+  getActiveSession,
+  registerAccount,
+  loginAccount,
+  logoutAccount,
 } from './storage.js';
 import { AMBIENT_CHANNELS, ambientMixer } from './audio.js';
 
-let state = loadState();
+let currentAccount = getActiveSession();
+let state = loadState(currentAccount?.id || 'guest');
 let photos = [];
 
 // Widget local UI states
@@ -97,8 +102,16 @@ function showToast(msg) {
   }, 2200);
 }
 
+function currentOwnerId() {
+  return currentAccount?.id || 'guest';
+}
+
 function persist() {
-  saveState(state);
+  saveState(state, currentOwnerId());
+  const dot = document.getElementById('saveStatusDot');
+  if (dot) {
+    dot.title = `${t('saved')} · ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  }
 }
 
 function getGreeting() {
@@ -314,6 +327,7 @@ async function handlePhotoUpload(file) {
     const caption = file.name.replace(/\.[^.]+$/, '') || 'My Study Photo';
     const record = {
       id: uid('photo'),
+      ownerId: currentOwnerId(),
       caption,
       date: getTodayISO(),
       style: 'polaroid',
@@ -1234,6 +1248,253 @@ function renderCalendarWidget() {
 }
 
 /* ==========================================================================
+   ACCOUNT AUTHENTICATION, SWITCHING & BACKUP SYNC
+   ========================================================================== */
+
+function updateAccountPillUI() {
+  const pill = document.getElementById('accountBtn');
+  const avatar = document.getElementById('accountAvatar');
+  const label = document.getElementById('accountLabel');
+  if (!pill || !avatar || !label) return;
+
+  if (currentAccount) {
+    pill.classList.add('signed-in');
+    avatar.textContent = (currentAccount.name || 'U').trim().slice(0, 1).toUpperCase();
+    label.textContent = currentAccount.name;
+    pill.title = `${currentAccount.name} (${currentAccount.identifier})`;
+  } else {
+    pill.classList.remove('signed-in');
+    avatar.textContent = '👤';
+    label.textContent = t('signIn');
+    pill.title = t('signIn');
+  }
+}
+
+function setAuthTab(mode) {
+  const errEl = document.getElementById('authError');
+  if (errEl) errEl.hidden = true;
+  document.querySelectorAll('#authTabs .seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.authTab === mode);
+  });
+  const signInForm = document.getElementById('signInForm');
+  const signUpForm = document.getElementById('signUpForm');
+  if (signInForm) signInForm.hidden = mode !== 'signin';
+  if (signUpForm) signUpForm.hidden = mode !== 'signup';
+}
+
+function openAuthModal(defaultTab = 'signin') {
+  setAuthTab(defaultTab);
+  const modal = document.getElementById('authModal');
+  if (modal) modal.hidden = false;
+}
+
+function closeAuthModal() {
+  const modal = document.getElementById('authModal');
+  if (modal) modal.hidden = true;
+}
+
+function openAccountModal() {
+  if (!currentAccount) {
+    openAuthModal('signin');
+    return;
+  }
+  const modal = document.getElementById('accountModal');
+  document.getElementById('accountModalAvatar').textContent = (currentAccount.name || 'U').slice(0, 1).toUpperCase();
+  document.getElementById('accountModalName').textContent = currentAccount.name;
+  document.getElementById('accountModalIdentifier').textContent = currentAccount.identifier;
+
+  const totalCards = state.decks.reduce((s, d) => s + d.cards.length, 0);
+  document.getElementById('accountModalStats').innerHTML = `
+    <div class="account-stat-box"><strong>${state.tasks.length}</strong><span>Tasks</span></div>
+    <div class="account-stat-box"><strong>${state.notes.length}</strong><span>Notes</span></div>
+    <div class="account-stat-box"><strong>${totalCards}</strong><span>Cards</span></div>
+    <div class="account-stat-box"><strong>${photos.length}</strong><span>Photos</span></div>
+  `;
+  if (modal) modal.hidden = false;
+}
+
+function closeAccountModal() {
+  const modal = document.getElementById('accountModal');
+  if (modal) modal.hidden = true;
+}
+
+async function reloadWorkspaceForCurrentAccount() {
+  pauseTimer();
+  timer.taskId = null;
+  timer.label = null;
+  state = loadState(currentOwnerId());
+  if (currentAccount && (!state.profile.name || state.profile.name === 'My Study Home')) {
+    state.profile.name = currentAccount.name;
+  }
+  photos = await loadAllPhotos(currentOwnerId());
+  const deskIdx = photos.findIndex((p) => p.id === state.profile.deskPhotoId);
+  activePhotoIndex = deskIdx >= 0 ? deskIdx : 0;
+  activeNoteId = state.notes[0]?.id || null;
+  activeDeckId = state.decks[0]?.id || null;
+  cardIndex = 0;
+  cardFlipped = false;
+  showHint = false;
+
+  applyTheme(state.theme || 'library');
+  applyGlow(state.glow || 'radiant');
+  applyStaticI18n();
+  updateAccountPillUI();
+  updateGreeting();
+  updateTimerUI();
+  loadMusicIntoPlayer(state.music.source, state.music.embedUrl, state.music.title);
+  renderPhotoWidget();
+  renderTasksWidget();
+  renderNotesWidget();
+  renderFlashcardsWidget();
+  renderCalendarWidget();
+}
+
+function initAuthUI() {
+  const authModal = document.getElementById('authModal');
+  const accountModal = document.getElementById('accountModal');
+  const errEl = document.getElementById('authError');
+
+  const showAuthErr = (msg) => {
+    if (!errEl) return;
+    errEl.textContent = msg;
+    errEl.hidden = false;
+  };
+
+  document.getElementById('accountBtn')?.addEventListener('click', () => {
+    if (currentAccount) openAccountModal();
+    else openAuthModal('signin');
+  });
+
+  document.getElementById('authCloseBtn')?.addEventListener('click', () => {
+    sessionStorage.setItem('maison_etude_guest_ok', '1');
+    closeAuthModal();
+  });
+  document.getElementById('continueGuestBtn')?.addEventListener('click', () => {
+    sessionStorage.setItem('maison_etude_guest_ok', '1');
+    closeAuthModal();
+    showToast('Using Guest Desk (saved on this browser)');
+  });
+  authModal?.addEventListener('click', (e) => {
+    if (e.target === authModal) {
+      sessionStorage.setItem('maison_etude_guest_ok', '1');
+      closeAuthModal();
+    }
+  });
+
+  document.getElementById('accountCloseBtn')?.addEventListener('click', closeAccountModal);
+  accountModal?.addEventListener('click', (e) => {
+    if (e.target === accountModal) closeAccountModal();
+  });
+
+  document.querySelectorAll('#authTabs .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setAuthTab(btn.dataset.authTab));
+  });
+
+  document.getElementById('signInForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (errEl) errEl.hidden = true;
+    const fd = new FormData(e.target);
+    try {
+      const acc = await loginAccount({
+        identifier: fd.get('identifier'),
+        password: fd.get('password'),
+        remember: Boolean(fd.get('remember')),
+      });
+      currentAccount = acc;
+      e.target.reset();
+      closeAuthModal();
+      await reloadWorkspaceForCurrentAccount();
+      showToast(`Welcome back, ${acc.name}!`);
+    } catch (err) {
+      showAuthErr(err.message || 'Sign in failed.');
+    }
+  });
+
+  document.getElementById('signUpForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (errEl) errEl.hidden = true;
+    const fd = new FormData(e.target);
+    const pw = String(fd.get('password') || '');
+    const cpw = String(fd.get('confirmPassword') || '');
+    if (pw !== cpw) {
+      showAuthErr('Passwords do not match.');
+      return;
+    }
+    const importGuest = Boolean(fd.get('importGuest'));
+    try {
+      const acc = await registerAccount({
+        name: fd.get('name'),
+        identifier: fd.get('identifier'),
+        password: pw,
+        importState: importGuest ? state : null,
+        importPhotos: importGuest ? photos : [],
+      });
+      currentAccount = acc;
+      e.target.reset();
+      closeAuthModal();
+      await reloadWorkspaceForCurrentAccount();
+      showToast(`Account created! Welcome, ${acc.name} ✨`);
+    } catch (err) {
+      showAuthErr(err.message || 'Could not create account.');
+    }
+  });
+
+  document.getElementById('signOutBtn')?.addEventListener('click', async () => {
+    logoutAccount();
+    currentAccount = null;
+    closeAccountModal();
+    await reloadWorkspaceForCurrentAccount();
+    showToast('Signed out');
+    openAuthModal('signin');
+  });
+
+  document.getElementById('exportBackupBtn')?.addEventListener('click', () => {
+    const payload = {
+      app: 'maison-detude',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      account: currentAccount ? { name: currentAccount.name, identifier: currentAccount.identifier } : null,
+      state,
+      photos,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `maison-detude-backup-${getTodayISO()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Backup downloaded!');
+  });
+
+  const importInput = document.getElementById('importBackupInput');
+  document.getElementById('importBackupBtn')?.addEventListener('click', () => importInput?.click());
+  importInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed.state) throw new Error('Invalid backup file');
+      state = { ...loadState(currentOwnerId()), ...parsed.state };
+      persist();
+      if (Array.isArray(parsed.photos)) {
+        for (const p of parsed.photos) {
+          await savePhotoRecord({ ...p, id: `${currentOwnerId()}-${p.id}`, ownerId: currentOwnerId() });
+        }
+      }
+      await reloadWorkspaceForCurrentAccount();
+      closeAccountModal();
+      showToast('Backup restored to your account!');
+    } catch {
+      showToast('Invalid backup JSON file.');
+    } finally {
+      e.target.value = '';
+    }
+  });
+}
+
+/* ==========================================================================
    KEYBOARD SHORTCUTS & BOOTSTRAP
    ========================================================================== */
 
@@ -1241,6 +1502,17 @@ function initKeyboardShortcuts() {
   window.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     if (e.key === 'Escape') {
+      const auth = document.getElementById('authModal');
+      if (auth && !auth.hidden) {
+        sessionStorage.setItem('maison_etude_guest_ok', '1');
+        closeAuthModal();
+        return;
+      }
+      const acc = document.getElementById('accountModal');
+      if (acc && !acc.hidden) {
+        closeAccountModal();
+        return;
+      }
       const lb = document.getElementById('photoLightbox');
       if (lb && !lb.hidden) {
         lb.hidden = true;
@@ -1262,7 +1534,7 @@ function initKeyboardShortcuts() {
 }
 
 async function bootstrap() {
-  photos = await loadAllPhotos();
+  photos = await loadAllPhotos(currentOwnerId());
   const deskIdx = photos.findIndex((p) => p.id === state.profile.deskPhotoId);
   activePhotoIndex = deskIdx >= 0 ? deskIdx : 0;
 
@@ -1285,6 +1557,7 @@ async function bootstrap() {
     state.lang = state.lang === 'en' ? 'fr' : 'en';
     persist();
     applyStaticI18n();
+    updateAccountPillUI();
     updateClock();
     renderTasksWidget();
     renderNotesWidget();
@@ -1367,6 +1640,8 @@ async function bootstrap() {
   applyGlow(state.glow || 'radiant');
   initPointerGlow();
   applyStaticI18n();
+  updateAccountPillUI();
+  initAuthUI();
   updateClock();
   setInterval(updateClock, 15000);
   updateTimerUI();
@@ -1380,6 +1655,11 @@ async function bootstrap() {
   renderNotesWidget();
   renderFlashcardsWidget();
   renderCalendarWidget();
+
+  // Prompt Sign In / Create Account on first visit when not signed in
+  if (!currentAccount && !sessionStorage.getItem('maison_etude_guest_ok')) {
+    openAuthModal('signin');
+  }
 }
 
 bootstrap();
