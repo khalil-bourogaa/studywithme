@@ -1,23 +1,26 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="library">
+<html lang="en" dir="ltr" data-theme="midnight" data-glow="radiant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Maison d'Étude — Desktop Study Home</title>
+  <title>www.studywithme</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true">
+  <!-- Full-Screen User Background Wallpaper -->
+  <div class="wallpaper-layer" aria-hidden="true">
+    <img id="desktopWallpaperImg" src="" alt="" hidden />
+    <div class="wallpaper-dim" id="desktopWallpaperDim"></div>
     <div class="ambient-orb orb-1"></div>
     <div class="ambient-orb orb-2"></div>
     <div class="ambient-grain"></div>
   </div>
 
-  <div class="desktop-app">
-    <!-- Single Compact Desktop Topbar -->
+  <div class="desktop-os">
+    <!-- Clean Top Desktop Bar -->
     <header class="desktop-topbar">
       <div class="topbar-brand">
         <div class="brand-mark" aria-hidden="true">
@@ -28,15 +31,15 @@
           </svg>
         </div>
         <div class="brand-copy">
-          <h1>Maison d'Étude</h1>
-          <span id="liveGreeting">Welcome home to your desk</span>
+          <h1 class="site-brand-small" data-i18n="siteBrand">www.studywithme</h1>
+          <span id="liveGreeting">your cozy study desk</span>
         </div>
       </div>
 
-      <!-- Integrated Focus / Pomodoro Timer Bar -->
-      <div class="topbar-focus-bar">
+      <!-- Integrated Glowing Focus Timer -->
+      <div class="topbar-focus-bar" id="topbarFocusBar">
         <span class="timer-pulse" id="topbarTimerDot"></span>
-        <span class="timer-task-label" id="topbarTimerLabel" data-i18n="focusSession">Focus Session</span>
+        <span class="timer-task-label" id="topbarTimerLabel" data-i18n="focusSession">Focus</span>
         <span class="timer-readout" id="topbarTimerClock">25:00</span>
         <div class="timer-quick-presets">
           <button class="chip-xs" type="button" data-pomo-min="25">25m</button>
@@ -47,85 +50,72 @@
         <button class="icon-btn-sm" id="topbarTimerReset" type="button" title="Reset">↺</button>
       </div>
 
-      <!-- Right Controls: Theme Swatches, EN/FR, Live Clock -->
+      <!-- Right Utilities -->
       <div class="topbar-utilities">
+        <button class="pill-btn" id="tidyLayoutBtn" type="button" title="Arrange windows neatly">⊞ <span data-i18n="tidyLayout">Arrange</span></button>
+        <button class="pill-btn" id="openTourBtn" type="button" title="Step-by-step tutorial">? <span data-i18n="tourBtn">Guide</span></button>
         <div class="theme-swatches" role="group" aria-label="Room Theme">
-          <button class="theme-swatch active" data-theme-set="library" title="Warm Library" type="button"></button>
-          <button class="theme-swatch" data-theme-set="midnight" title="Midnight Lo-Fi" type="button"></button>
+          <button class="theme-swatch" data-theme-set="library" title="Warm Library" type="button"></button>
+          <button class="theme-swatch active" data-theme-set="midnight" title="Midnight Lo-Fi" type="button"></button>
           <button class="theme-swatch" data-theme-set="matcha" title="Matcha Morning" type="button"></button>
           <button class="theme-swatch" data-theme-set="sunset" title="Golden Café" type="button"></button>
         </div>
-        <button class="pill-btn glow-toggle-btn active" id="glowToggleBtn" type="button" title="Toggle Glow Intensity">✨ Glow</button>
-        <button class="pill-btn" id="langToggleBtn" type="button" title="Switch EN / FR">EN · FR</button>
+        <button class="pill-btn glow-toggle-btn active" id="glowToggleBtn" type="button" title="Toggle Glow">✨ Glow+</button>
+        <button class="pill-btn" id="langToggleBtn" type="button" title="EN / FR / عربي">EN</button>
         <button class="account-pill" id="accountBtn" type="button" title="Sign In / Account">
           <span class="account-avatar" id="accountAvatar">👤</span>
           <span class="account-label" id="accountLabel" data-i18n="signIn">Sign In</span>
           <span class="save-dot" id="saveStatusDot" title="Saved"></span>
         </button>
         <div class="clock-pill">
-          <strong id="liveClock">21:34</strong>
+          <strong id="liveClock">22:14</strong>
           <span id="liveDate">Mon, Dec 28</span>
         </div>
       </div>
     </header>
 
-    <!-- ALL-IN-ONE DESKTOP BENTO WORKSPACE -->
-    <main class="desktop-grid" id="desktopGrid">
+    <!-- FREE-MOVE FLOATING DESKTOP CANVAS -->
+    <main class="desktop-canvas" id="desktopCanvas">
 
-      <!-- ROW 1: PHOTO & AMBIENCE (3 cols) | TIMED TASKS (5 cols) | MUSIC YT & SPOTIFY (4 cols) -->
-
-      <!-- WIDGET 1: YOUR PHOTO CORNER + ROOM SOUNDSCAPES -->
-      <section class="widget span-3" id="widget-photo" data-widget="photo">
-        <div class="widget-head">
-          <div class="widget-title-wrap">
-            <span class="widget-icon">🖼️</span>
-            <h2 data-i18n="deskPhotoTitle">Your Photo</h2>
-          </div>
-          <div class="widget-head-actions">
-            <button class="icon-btn-xs" id="quickUploadPhotoBtn" type="button" title="Upload your photo">＋</button>
-            <button class="icon-btn-xs" data-expand-widget="widget-photo" type="button" title="Expand">⤢</button>
-          </div>
-        </div>
-        <input type="file" id="globalPhotoInput" accept="image/*" hidden />
-        <div class="widget-body" id="photoWidgetBody"></div>
-      </section>
-
-      <!-- WIDGET 2: TÂCHES WITH TIME (TIMED TASKS) -->
-      <section class="widget span-5" id="widget-tasks" data-widget="tasks">
-        <div class="widget-head">
-          <div class="widget-title-wrap">
-            <span class="widget-icon">⏱️</span>
+      <!-- WINDOW: TIMED TASKS -->
+      <section class="desk-win" id="win-tasks" data-win-id="win-tasks">
+        <div class="win-head" data-drag-handle>
+          <div class="win-title-wrap">
+            <span class="win-icon">⏱️</span>
             <h2 data-i18n="navTasks">Tasks &amp; Time</h2>
             <span class="badge-pill" id="tasksSummaryBadge">0/0</span>
           </div>
-          <div class="widget-head-actions">
+          <div class="win-controls">
             <div class="segmented compact" id="taskFilterSeg">
               <button class="seg-btn active" type="button" data-tfilter="today" data-i18n="today">Today</button>
               <button class="seg-btn" type="button" data-tfilter="all" data-i18n="all">All</button>
               <button class="seg-btn" type="button" data-tfilter="completed" data-i18n="completed">Done</button>
             </div>
-            <button class="icon-btn-xs" data-expand-widget="widget-tasks" type="button" title="Expand">⤢</button>
+            <button class="win-btn" data-win-min="win-tasks" type="button" title="Minimize">−</button>
+            <button class="win-btn" data-win-max="win-tasks" type="button" title="Maximize / Restore">⤢</button>
           </div>
         </div>
-        <div class="widget-body" id="tasksWidgetBody"></div>
+        <div class="win-body" id="tasksWidgetBody"></div>
+        <div class="win-resize-handle" data-resize-handle="win-tasks"></div>
       </section>
 
-      <!-- WIDGET 3: MUSIC LOUNGE (YOUTUBE + SPOTIFY) — Persistent DOM -->
-      <section class="widget span-4" id="widget-music" data-widget="music">
-        <div class="widget-head">
-          <div class="widget-title-wrap">
-            <span class="widget-icon">🎧</span>
+      <!-- WINDOW: MUSIC (YOUTUBE + SPOTIFY + AMBIENT) — Persistent DOM -->
+      <section class="desk-win" id="win-music" data-win-id="win-music">
+        <div class="win-head" data-drag-handle>
+          <div class="win-title-wrap">
+            <span class="win-icon">🎧</span>
             <h2 data-i18n="navMusic">Music · YT &amp; Spotify</h2>
           </div>
-          <div class="widget-head-actions">
+          <div class="win-controls">
             <div class="segmented compact" id="musicSourceTabs">
               <button class="seg-btn active" data-source="youtube" type="button">YouTube</button>
               <button class="seg-btn" data-source="spotify" type="button">Spotify</button>
             </div>
-            <button class="icon-btn-xs" data-expand-widget="widget-music" type="button" title="Expand">⤢</button>
+            <button class="win-btn" data-win-min="win-music" type="button" title="Minimize">−</button>
+            <button class="win-btn" data-win-max="win-music" type="button" title="Maximize / Restore">⤢</button>
           </div>
         </div>
-        <div class="widget-body music-widget-body">
+        <div class="win-body music-widget-body">
           <form class="inline-form" id="musicUrlForm">
             <input type="text" id="musicUrlInput" placeholder="Paste YouTube or Spotify URL..." autocomplete="off" />
             <button class="btn primary sm" type="submit" data-i18n="loadTrack">Load</button>
@@ -134,67 +124,180 @@
           <div class="preset-chips compact" id="musicPresetChips"></div>
           <div class="ambient-mini-strip" id="ambientSliders"></div>
         </div>
+        <div class="win-resize-handle" data-resize-handle="win-music"></div>
       </section>
 
-      <!-- ROW 2: NOTES (4 cols) | FLASHCARDS (4 cols) | CALENDRIER (4 cols) -->
-
-      <!-- WIDGET 4: NOTES -->
-      <section class="widget span-4" id="widget-notes" data-widget="notes">
-        <div class="widget-head">
-          <div class="widget-title-wrap">
-            <span class="widget-icon">📝</span>
+      <!-- WINDOW: NOTES -->
+      <section class="desk-win" id="win-notes" data-win-id="win-notes">
+        <div class="win-head" data-drag-handle>
+          <div class="win-title-wrap">
+            <span class="win-icon">📝</span>
             <h2 data-i18n="navNotes">Notes</h2>
           </div>
-          <div class="widget-head-actions">
+          <div class="win-controls">
             <button class="btn secondary xs" id="newNoteHeaderBtn" type="button">+ <span data-i18n="newNote">New</span></button>
-            <button class="icon-btn-xs" data-expand-widget="widget-notes" type="button" title="Expand">⤢</button>
+            <button class="win-btn" data-win-min="win-notes" type="button" title="Minimize">−</button>
+            <button class="win-btn" data-win-max="win-notes" type="button" title="Maximize / Restore">⤢</button>
           </div>
         </div>
-        <div class="widget-body" id="notesWidgetBody"></div>
+        <div class="win-body" id="notesWidgetBody"></div>
+        <div class="win-resize-handle" data-resize-handle="win-notes"></div>
       </section>
 
-      <!-- WIDGET 5: FLASHCARDS -->
-      <section class="widget span-4" id="widget-flashcards" data-widget="flashcards">
-        <div class="widget-head">
-          <div class="widget-title-wrap">
-            <span class="widget-icon">🃏</span>
+      <!-- WINDOW: FLASHCARDS -->
+      <section class="desk-win" id="win-flashcards" data-win-id="win-flashcards">
+        <div class="win-head" data-drag-handle>
+          <div class="win-title-wrap">
+            <span class="win-icon">🃏</span>
             <h2 data-i18n="navFlashcards">Flashcards</h2>
           </div>
-          <div class="widget-head-actions">
+          <div class="win-controls">
             <div class="segmented compact" id="fcModeSeg">
               <button class="seg-btn active" type="button" data-fcmode="study" data-i18n="studyMode">Study</button>
               <button class="seg-btn" type="button" data-fcmode="manage" data-i18n="manageCards">Edit</button>
             </div>
-            <button class="icon-btn-xs" data-expand-widget="widget-flashcards" type="button" title="Expand">⤢</button>
+            <button class="win-btn" data-win-min="win-flashcards" type="button" title="Minimize">−</button>
+            <button class="win-btn" data-win-max="win-flashcards" type="button" title="Maximize / Restore">⤢</button>
           </div>
         </div>
-        <div class="widget-body" id="flashcardsWidgetBody"></div>
+        <div class="win-body" id="flashcardsWidgetBody"></div>
+        <div class="win-resize-handle" data-resize-handle="win-flashcards"></div>
       </section>
 
-      <!-- WIDGET 6: CALENDRIER / CALENDAR -->
-      <section class="widget span-4" id="widget-calendar" data-widget="calendar">
-        <div class="widget-head">
-          <div class="widget-title-wrap">
-            <span class="widget-icon">📅</span>
-            <h2 data-i18n="navCalendar">Calendrier</h2>
+      <!-- WINDOW: CALENDAR -->
+      <section class="desk-win" id="win-calendar" data-win-id="win-calendar">
+        <div class="win-head" data-drag-handle>
+          <div class="win-title-wrap">
+            <span class="win-icon">📅</span>
+            <h2 data-i18n="navCalendar">Calendar</h2>
           </div>
-          <div class="widget-head-actions">
-            <button class="icon-btn-xs" id="calPrevBtn" type="button" title="Previous month">‹</button>
+          <div class="win-controls">
+            <button class="win-btn" id="calPrevBtn" type="button" title="Prev">‹</button>
             <button class="btn ghost xs" id="calTodayBtn" type="button" data-i18n="today">Today</button>
-            <button class="icon-btn-xs" id="calNextBtn" type="button" title="Next month">›</button>
-            <button class="icon-btn-xs" data-expand-widget="widget-calendar" type="button" title="Expand">⤢</button>
+            <button class="win-btn" id="calNextBtn" type="button" title="Next">›</button>
+            <button class="win-btn" data-win-min="win-calendar" type="button" title="Minimize">−</button>
+            <button class="win-btn" data-win-max="win-calendar" type="button" title="Maximize / Restore">⤢</button>
           </div>
         </div>
-        <div class="widget-body" id="calendarWidgetBody"></div>
+        <div class="win-body" id="calendarWidgetBody"></div>
+        <div class="win-resize-handle" data-resize-handle="win-calendar"></div>
       </section>
 
+      <!-- WINDOW: DESKTOP BACKGROUND WALLPAPER (Your Photo -> Screen Background) -->
+      <section class="desk-win" id="win-wallpaper" data-win-id="win-wallpaper">
+        <div class="win-head" data-drag-handle>
+          <div class="win-title-wrap">
+            <span class="win-icon">🖼️</span>
+            <h2 data-i18n="wallpaperTitle">Desktop Background</h2>
+          </div>
+          <div class="win-controls">
+            <button class="win-btn" data-win-min="win-wallpaper" type="button" title="Minimize">−</button>
+            <button class="win-btn" data-win-max="win-wallpaper" type="button" title="Maximize / Restore">⤢</button>
+          </div>
+        </div>
+        <input type="file" id="globalPhotoInput" accept="image/*" hidden />
+        <div class="win-body" id="wallpaperWidgetBody"></div>
+        <div class="win-resize-handle" data-resize-handle="win-wallpaper"></div>
+      </section>
+
+      <!-- Custom user-created windows are mounted inside #customWindowsHost -->
+      <div id="customWindowsHost"></div>
     </main>
+
+    <!-- FLOATING BOTTOM DESKTOP DOCK -->
+    <nav class="desktop-dock" id="desktopDock" aria-label="Window Dock">
+      <button class="dock-item active" data-dock-win="win-tasks" type="button">
+        <span>⏱️</span><small data-i18n="navTasks">Tasks</small>
+      </button>
+      <button class="dock-item active" data-dock-win="win-music" type="button">
+        <span>🎧</span><small data-i18n="navMusic">Music</small>
+      </button>
+      <button class="dock-item active" data-dock-win="win-notes" type="button">
+        <span>📝</span><small data-i18n="navNotes">Notes</small>
+      </button>
+      <button class="dock-item active" data-dock-win="win-flashcards" type="button">
+        <span>🃏</span><small data-i18n="navFlashcards">Cards</small>
+      </button>
+      <button class="dock-item active" data-dock-win="win-calendar" type="button">
+        <span>📅</span><small data-i18n="navCalendar">Calendar</small>
+      </button>
+      <button class="dock-item" data-dock-win="win-wallpaper" type="button">
+        <span>🖼️</span><small data-i18n="navWallpaper">Background</small>
+      </button>
+      <div class="dock-custom-group" id="dockCustomGroup"></div>
+      <div class="dock-divider"></div>
+      <button class="dock-item dock-new-btn" id="dockNewWinBtn" type="button">
+        <span>✨</span><small data-i18n="newWindowBtn">+ My Window</small>
+      </button>
+    </nav>
   </div>
 
-  <!-- Backdrop when any widget is expanded -->
-  <div class="expand-backdrop" id="expandBackdrop" hidden></div>
+  <!-- CREATE YOUR OWN WINDOW MODAL -->
+  <div class="modal-backdrop" id="createWinModal" hidden>
+    <div class="auth-card">
+      <button class="lightbox-close" id="createWinCloseBtn" type="button" aria-label="Close">✕</button>
+      <div class="auth-header">
+        <div class="brand-mark auth-mark">✨</div>
+        <h3 data-i18n="createWindowTitle">Create Your Own Window</h3>
+        <p class="muted" data-i18n="createWindowSub">Add a custom movable window to your study desktop.</p>
+      </div>
+      <form class="auth-form" id="createWinForm">
+        <div>
+          <label class="auth-label" data-i18n="winTitleLabel">Window Title</label>
+          <input type="text" name="title" data-i18n-ph="winTitlePh" placeholder="e.g. Exam Countdown, Formulas..." required />
+        </div>
+        <div class="auth-row-2">
+          <div>
+            <label class="auth-label" data-i18n="winTypeLabel">Window Type</label>
+            <select name="type" id="customWinTypeSelect">
+              <option value="note" data-i18n="typeNote">Sticky Note</option>
+              <option value="checklist" data-i18n="typeChecklist">Checklist</option>
+              <option value="countdown" data-i18n="typeCountdown">Goal Countdown</option>
+              <option value="embed" data-i18n="typeEmbed">Web / Embed URL</option>
+            </select>
+          </div>
+          <div>
+            <label class="auth-label" data-i18n="winColorLabel">Accent Color</label>
+            <select name="accent">
+              <option value="accent">Amber / Warm</option>
+              <option value="sage">Emerald / Sage</option>
+              <option value="violet">Violet / Lo-Fi</option>
+              <option value="rose">Rose / Sunset</option>
+            </select>
+          </div>
+        </div>
+        <div id="customWinDateField" hidden>
+          <label class="auth-label" data-i18n="winTargetDateLabel">Target Date</label>
+          <input type="date" name="targetDate" />
+        </div>
+        <div id="customWinEmbedField" hidden>
+          <label class="auth-label" data-i18n="winEmbedUrlLabel">Embed URL (YouTube, Spotify, etc.)</label>
+          <input type="text" name="embedUrl" placeholder="https://..." />
+        </div>
+        <button class="btn primary auth-submit" type="submit" data-i18n="createBtn">Create Window</button>
+      </form>
+    </div>
+  </div>
 
-  <!-- Auth Modal (Sign In / Create Account) -->
+  <!-- STEP-BY-STEP INTERACTIVE TUTORIAL OVERLAY -->
+  <div class="tour-overlay" id="tourOverlay" hidden>
+    <div class="tour-highlight" id="tourHighlight" hidden></div>
+    <div class="tour-card" id="tourCard">
+      <div class="tour-top">
+        <span class="badge-pill" id="tourStepCount">1 / 6</span>
+        <button class="win-btn" id="tourSkipBtn" type="button" title="Skip">✕</button>
+      </div>
+      <h3 id="tourTitle">Welcome</h3>
+      <p class="tour-body" id="tourBody"></p>
+      <div class="tour-dots" id="tourDots"></div>
+      <div class="tour-actions">
+        <button class="btn ghost sm" id="tourPrevBtn" type="button" data-i18n="back">Back</button>
+        <button class="btn primary sm" id="tourNextBtn" type="button" data-i18n="next">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL (SUPABASE CLOUD SIGN IN / SIGN UP) -->
   <div class="modal-backdrop" id="authModal" hidden>
     <div class="auth-card">
       <button class="lightbox-close" id="authCloseBtn" type="button" aria-label="Close">✕</button>
@@ -206,8 +309,8 @@
             <circle cx="16" cy="12" r="1.5" fill="currentColor"/>
           </svg>
         </div>
-        <h3>Maison d'Étude</h3>
-        <p class="muted" data-i18n="authSubtitle">Sign in to save your notes, flashcards, tasks, calendar, and photos.</p>
+        <h3 data-i18n="siteBrand">www.studywithme</h3>
+        <p class="muted" data-i18n="authSubtitle">Sign in to save your windows, notes, flashcards, tasks, calendar, and background photo across devices.</p>
       </div>
 
       <div class="segmented auth-tabs" id="authTabs">
@@ -218,7 +321,6 @@
       <div class="auth-error" id="authError" hidden></div>
       <div class="auth-info" id="authInfo" hidden></div>
 
-      <!-- Sign In Form -->
       <form class="auth-form" id="signInForm">
         <div>
           <label class="auth-label" data-i18n="emailOrUser">Email</label>
@@ -231,7 +333,6 @@
         <button class="btn primary auth-submit" type="submit" data-i18n="signIn">Sign In</button>
       </form>
 
-      <!-- Sign Up Form -->
       <form class="auth-form" id="signUpForm" hidden>
         <div>
           <label class="auth-label" data-i18n="displayName">Display Name</label>
@@ -253,7 +354,7 @@
         </div>
         <label class="auth-check">
           <input type="checkbox" name="importGuest" checked />
-          <span data-i18n="importGuestData">Keep my current desk items in this account</span>
+          <span data-i18n="importGuestData">Save my current desk into this cloud account</span>
         </label>
         <button class="btn primary auth-submit" type="submit" data-i18n="signUp">Create Account</button>
       </form>
@@ -264,7 +365,7 @@
     </div>
   </div>
 
-  <!-- Account Profile & Backup Modal (when signed in) -->
+  <!-- ACCOUNT PROFILE & CLOUD SYNC MODAL -->
   <div class="modal-backdrop" id="accountModal" hidden>
     <div class="auth-card">
       <button class="lightbox-close" id="accountCloseBtn" type="button" aria-label="Close">✕</button>
@@ -277,7 +378,7 @@
       <div class="account-stats-grid" id="accountModalStats"></div>
 
       <p class="muted" style="text-align:center;line-height:1.45;" data-i18n="localSyncNote">
-        Your account saves automatically in this browser. Use Download Backup to move your desk to another device.
+        Cloud Sync active with Supabase — your workspace syncs automatically across your devices.
       </p>
 
       <div class="account-modal-actions">
@@ -290,25 +391,7 @@
     </div>
   </div>
 
-  <!-- Photo Lightbox Modal -->
-  <div class="modal-backdrop" id="photoLightbox" hidden>
-    <div class="lightbox-card">
-      <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close">✕</button>
-      <img id="lightboxImg" src="" alt="" />
-      <div class="lightbox-caption">
-        <div>
-          <h4 id="lightboxTitle"></h4>
-          <span id="lightboxDate" class="muted"></span>
-        </div>
-        <div class="lightbox-actions">
-          <button class="btn secondary sm" id="lightboxSetDeskBtn" type="button" data-i18n="pinToDesk">Pin to Desk</button>
-          <button class="btn danger sm" id="lightboxDeleteBtn" type="button" data-i18n="delete">Delete</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Notification -->
+  <!-- TOAST -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script type="module" src="./js/app.js"></script>
