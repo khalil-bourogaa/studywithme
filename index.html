@@ -1,89 +1,141 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" data-theme="midnight" data-glow="radiant">
+<html lang="fr" dir="ltr" data-theme="sapphire" data-glow="radiant">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>www.studywithme</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Full-Screen User Background Wallpaper -->
+  <!-- FULL-SCREEN USER BACKGROUND WALLPAPER -->
   <div class="wallpaper-layer" aria-hidden="true">
     <img id="desktopWallpaperImg" src="" alt="" hidden />
     <div class="wallpaper-dim" id="desktopWallpaperDim"></div>
     <div class="ambient-orb orb-1"></div>
     <div class="ambient-orb orb-2"></div>
-    <div class="ambient-grain"></div>
+    <div class="ambient-grid-subtle"></div>
   </div>
 
   <div class="desktop-os">
-    <!-- Clean Top Desktop Bar -->
+    <!-- ULTRA-CLEAN MINIMAL TOP BAR -->
     <header class="desktop-topbar">
-      <div class="topbar-brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none">
-            <path d="M5 14.5L16 6L27 14.5V25.5C27 26.3 26.3 27 25.5 27H6.5C5.7 27 5 26.3 5 25.5V14.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M12.5 27V18.5C12.5 17.7 13.2 17 14 17H18C18.8 17 19.5 17.7 19.5 18.5V27" stroke="currentColor" stroke-width="2"/>
-            <circle cx="16" cy="12" r="1.5" fill="currentColor"/>
-          </svg>
-        </div>
-        <div class="brand-copy">
-          <h1 class="site-brand-small" data-i18n="siteBrand">www.studywithme</h1>
-          <span id="liveGreeting">your cozy study desk</span>
+      <div class="topbar-left">
+        <div class="brand-pill">
+          <span class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
+          </span>
+          <span class="brand-domain" data-i18n="siteBrand">www.studywithme</span>
         </div>
       </div>
 
-      <!-- Integrated Glowing Focus Timer -->
-      <div class="topbar-focus-bar" id="topbarFocusBar">
-        <span class="timer-pulse" id="topbarTimerDot"></span>
-        <span class="timer-task-label" id="topbarTimerLabel" data-i18n="focusSession">Focus</span>
-        <span class="timer-readout" id="topbarTimerClock">25:00</span>
-        <div class="timer-quick-presets">
-          <button class="chip-xs" type="button" data-pomo-min="25">25m</button>
-          <button class="chip-xs" type="button" data-pomo-min="45">45m</button>
-          <button class="chip-xs" type="button" data-pomo-min="5">5m</button>
+      <!-- CENTER: CLEAN GLOWING FOCUS TIMER -->
+      <div class="focus-pill" id="topbarFocusBar">
+        <span class="timer-dot" id="topbarTimerDot"></span>
+        <span class="timer-label" id="topbarTimerLabel" data-i18n="focusSession">Focus</span>
+        <span class="timer-digits" id="topbarTimerClock">25:00</span>
+        <div class="timer-presets">
+          <button class="t-chip" type="button" data-pomo-min="25">25m</button>
+          <button class="t-chip" type="button" data-pomo-min="45">45m</button>
+          <button class="t-chip" type="button" data-pomo-min="5">5m</button>
         </div>
-        <button class="icon-btn-sm primary" id="topbarTimerToggle" type="button" title="Start / Pause">▶</button>
-        <button class="icon-btn-sm" id="topbarTimerReset" type="button" title="Reset">↺</button>
+        <button class="t-action primary" id="topbarTimerToggle" type="button" title="Start / Pause" aria-label="Start or Pause">
+          <svg id="timerToggleIcon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+        </button>
+        <button class="t-action" id="topbarTimerReset" type="button" title="Reset" aria-label="Reset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
       </div>
 
-      <!-- Right Utilities -->
-      <div class="topbar-utilities">
-        <button class="pill-btn" id="tidyLayoutBtn" type="button" title="Align all windows to grid">⊞ <span data-i18n="tidyLayout">Align Grid</span></button>
-        <button class="pill-btn glow-toggle-btn active" id="snapGridBtn" type="button" title="Snap windows to grid while moving">🧲 <span data-i18n="snapGrid">Snap Grid</span></button>
-        <button class="pill-btn" id="openTourBtn" type="button" title="Step-by-step tutorial">? <span data-i18n="tourBtn">Guide</span></button>
-        <div class="theme-swatches" role="group" aria-label="Room Theme">
-          <button class="theme-swatch" data-theme-set="library" title="Warm Library" type="button"></button>
-          <button class="theme-swatch active" data-theme-set="midnight" title="Midnight Lo-Fi" type="button"></button>
-          <button class="theme-swatch" data-theme-set="matcha" title="Matcha Morning" type="button"></button>
-          <button class="theme-swatch" data-theme-set="sunset" title="Golden Café" type="button"></button>
+      <!-- RIGHT: COMPACT ACTION GROUP -->
+      <div class="topbar-right">
+        <button class="top-btn" id="tidyLayoutBtn" type="button" title="Align windows to grid">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span data-i18n="tidyLayout">Align Grid</span>
+        </button>
+
+        <button class="top-btn icon-only" id="openTourBtn" type="button" title="Guide">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7"/><circle cx="12" cy="17" r=".8" fill="currentColor"/></svg>
+        </button>
+
+        <div class="settings-wrap">
+          <button class="top-btn icon-only" id="settingsToggleBtn" type="button" title="Settings, Themes & Language">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z"/></svg>
+          </button>
+
+          <!-- SLEEK GLASS SETTINGS POPOVER (Themes, Glow, Grid Snap, Language) -->
+          <div class="settings-popover" id="settingsPopover" hidden>
+            <div class="pop-title" data-i18n="settingsTitle">Workspace Settings</div>
+
+            <div class="pop-section">
+              <span class="pop-label" data-i18n="langLabel">Language</span>
+              <div class="segmented full" id="langSeg">
+                <button class="seg-btn" type="button" data-set-lang="en">EN</button>
+                <button class="seg-btn active" type="button" data-set-lang="fr">FR</button>
+                <button class="seg-btn" type="button" data-set-lang="ar">عربي</button>
+              </div>
+            </div>
+
+            <div class="pop-section">
+              <span class="pop-label" data-i18n="themeLabel">Theme</span>
+              <div class="theme-grid">
+                <button class="theme-chip active" data-theme-set="sapphire" type="button"><span class="sw sw-sapphire"></span>Sapphire</button>
+                <button class="theme-chip" data-theme-set="emerald" type="button"><span class="sw sw-emerald"></span>Emerald</button>
+                <button class="theme-chip" data-theme-set="dusk" type="button"><span class="sw sw-dusk"></span>Velvet</button>
+                <button class="theme-chip" data-theme-set="atelier" type="button"><span class="sw sw-atelier"></span>Atelier</button>
+              </div>
+            </div>
+
+            <div class="pop-toggles">
+              <button class="pop-toggle-row" id="glowToggleBtn" type="button">
+                <span data-i18n="glowLabel">Glow Effect</span>
+                <span class="status-badge on" id="glowBadge">Radiant</span>
+              </button>
+              <button class="pop-toggle-row" id="snapGridBtn" type="button">
+                <span data-i18n="snapGrid">Snap to Grid</span>
+                <span class="status-badge on" id="snapGridBadge">ON</span>
+              </button>
+              <button class="pop-toggle-row" id="heroClockToggleBtn" type="button">
+                <span data-i18n="heroClockLabel">Desktop Clock</span>
+                <span class="status-badge on" id="heroClockBadge">ON</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <button class="pill-btn glow-toggle-btn active" id="glowToggleBtn" type="button" title="Toggle Glow">✨ Glow+</button>
-        <button class="pill-btn" id="langToggleBtn" type="button" title="EN / FR / عربي">EN</button>
-        <button class="account-pill" id="accountBtn" type="button" title="Sign In / Account">
-          <span class="account-avatar" id="accountAvatar">👤</span>
+
+        <button class="account-pill" id="accountBtn" type="button" title="Account & Cloud Sync">
+          <span class="account-avatar" id="accountAvatar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
+          </span>
           <span class="account-label" id="accountLabel" data-i18n="signIn">Sign In</span>
           <span class="save-dot" id="saveStatusDot" title="Saved"></span>
         </button>
-        <div class="clock-pill">
-          <strong id="liveClock">22:14</strong>
-          <span id="liveDate">Mon, Dec 28</span>
-        </div>
       </div>
     </header>
 
-    <!-- FREE-MOVE FLOATING DESKTOP CANVAS -->
+    <!-- FREE-MOVE DESKTOP CANVAS -->
     <main class="desktop-canvas" id="desktopCanvas">
+
+      <!-- AMBIENT CENTERPIECE HERO CLOCK OVER WALLPAPER -->
+      <div class="desktop-hero" id="desktopHero" aria-hidden="true">
+        <div class="hero-clock" id="liveClock">22:55</div>
+        <div class="hero-date" id="liveDate">Lundi 28 décembre</div>
+        <div class="hero-greeting" id="liveGreeting">Bonsoir, Khalil</div>
+        <div class="hero-motto" id="heroMotto" data-i18n="heroMotto">Concentration calme, progrès régulier — une session à la fois.</div>
+      </div>
 
       <!-- WINDOW: TIMED TASKS -->
       <section class="desk-win" id="win-tasks" data-win-id="win-tasks">
         <div class="win-head" data-drag-handle>
           <div class="win-title-wrap">
-            <span class="win-icon">⏱️</span>
-            <h2 data-i18n="navTasks">Tasks &amp; Time</h2>
+            <span class="win-icon-svg c-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </span>
+            <h2 data-i18n="navTasks">Tasks</h2>
             <span class="badge-pill" id="tasksSummaryBadge">0/0</span>
           </div>
           <div class="win-controls">
@@ -93,19 +145,45 @@
               <button class="seg-btn" type="button" data-tfilter="completed" data-i18n="completed">Done</button>
             </div>
             <button class="win-btn" data-win-min="win-tasks" type="button" title="Minimize">−</button>
-            <button class="win-btn" data-win-max="win-tasks" type="button" title="Maximize / Restore">⤢</button>
+            <button class="win-btn" data-win-max="win-tasks" type="button" title="Maximize">⤢</button>
           </div>
         </div>
         <div class="win-body" id="tasksWidgetBody"></div>
         <div class="win-resize-handle" data-resize-handle="win-tasks"></div>
       </section>
 
+      <!-- WINDOW: FLASHCARDS STUDIO (BAC TUNISIE) -->
+      <section class="desk-win" id="win-flashcards" data-win-id="win-flashcards">
+        <div class="win-head" data-drag-handle>
+          <div class="win-title-wrap">
+            <span class="win-icon-svg c-rose">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="14" height="13" rx="2"/><path d="M7 6V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2"/></svg>
+            </span>
+            <div class="fc-head-titles">
+              <h2 data-i18n="navFlashcards">Flashcards</h2>
+              <span class="fc-head-sub" id="fcTodaySub">0/0</span>
+            </div>
+          </div>
+          <div class="win-controls">
+            <button class="btn subtle xs" id="openNewCardModalBtn" type="button">+ <span data-i18n="addCard">New Card</span></button>
+            <button class="btn rose xs" id="openNewFolderModalBtn" type="button">+ <span data-i18n="createFolder">Folder</span></button>
+            <button class="win-btn" id="openFcHowModalBtn" type="button" title="How flashcards work">?</button>
+            <button class="win-btn" data-win-min="win-flashcards" type="button" title="Minimize">−</button>
+            <button class="win-btn" data-win-max="win-flashcards" type="button" title="Maximize">⤢</button>
+          </div>
+        </div>
+        <div class="win-body fc-studio-body" id="flashcardsWidgetBody"></div>
+        <div class="win-resize-handle" data-resize-handle="win-flashcards"></div>
+      </section>
+
       <!-- WINDOW: MUSIC (YOUTUBE + SPOTIFY + AMBIENT) — Persistent DOM -->
       <section class="desk-win" id="win-music" data-win-id="win-music">
         <div class="win-head" data-drag-handle>
           <div class="win-title-wrap">
-            <span class="win-icon">🎧</span>
-            <h2 data-i18n="navMusic">Music · YT &amp; Spotify</h2>
+            <span class="win-icon-svg c-mint">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </span>
+            <h2 data-i18n="navMusic">Music</h2>
           </div>
           <div class="win-controls">
             <div class="segmented compact" id="musicSourceTabs">
@@ -113,21 +191,26 @@
               <button class="seg-btn" data-source="spotify" type="button">Spotify</button>
             </div>
             <button class="win-btn" data-win-min="win-music" type="button" title="Minimize">−</button>
-            <button class="win-btn" data-win-max="win-music" type="button" title="Maximize / Restore">⤢</button>
+            <button class="win-btn" data-win-max="win-music" type="button" title="Maximize">⤢</button>
           </div>
         </div>
         <div class="win-body music-widget-body">
           <div class="music-connect-bar">
             <button class="connect-chip spotify" id="connectSpotifyBtn" type="button">
-              <span class="dot-ind"></span><span data-i18n="connectSpotify">Connect Spotify</span>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.58 14.43a.75.75 0 0 1-1.03.25c-2.82-1.72-6.37-2.11-10.55-1.15a.75.75 0 1 1-.33-1.46c4.58-1.05 8.5-.6 11.66 1.33.36.22.47.68.25 1.03Zm1.22-2.72a.94.94 0 0 1-1.29.31c-3.23-1.99-8.16-2.56-11.98-1.4a.94.94 0 0 1-.55-1.8c4.37-1.33 9.8-.68 13.51 1.6.44.27.58.85.31 1.29Zm.11-2.83C14.03 8.58 7.62 8.37 3.92 9.49a1.12 1.12 0 1 1-.65-2.15c4.25-1.29 11.33-1.04 15.8 1.61a1.12 1.12 0 0 1-1.16 1.93Z"/></svg>
+              <span data-i18n="connectSpotify">Connect Spotify</span>
             </button>
             <button class="connect-chip youtube" id="connectYoutubeBtn" type="button">
-              <span class="dot-ind"></span><span data-i18n="connectYoutube">Connect YouTube</span>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 7.2a2.7 2.7 0 0 0-1.9-1.9C18 4.8 12 4.8 12 4.8s-6 0-7.7.5a2.7 2.7 0 0 0-1.9 1.9C2 8.9 2 12 2 12s0 3.1.4 4.8a2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.7.5 7.7.5s6 0 7.7-.5a2.7 2.7 0 0 0 1.9-1.9c.4-1.7.4-4.8.4-4.8s0-3.1-.4-4.8ZM10 15.2V8.8l5.3 3.2-5.3 3.2Z"/></svg>
+              <span data-i18n="connectYoutube">Connect YouTube</span>
             </button>
-            <button class="btn secondary xs" id="saveMusicTrackBtn" type="button" title="Save current link to your account">★ <span data-i18n="savePlaylist">Save</span></button>
+            <button class="btn subtle xs" id="saveMusicTrackBtn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              <span data-i18n="savePlaylist">Save Link</span>
+            </button>
           </div>
           <form class="inline-form" id="musicUrlForm">
-            <input type="text" id="musicUrlInput" placeholder="Paste YouTube or Spotify URL..." autocomplete="off" />
+            <input type="text" id="musicUrlInput" placeholder="Paste any YouTube or Spotify playlist/track URL..." autocomplete="off" />
             <button class="btn primary sm" type="submit" data-i18n="loadTrack">Load</button>
           </form>
           <div class="embed-shell" id="musicEmbedShell"></div>
@@ -137,72 +220,58 @@
         <div class="win-resize-handle" data-resize-handle="win-music"></div>
       </section>
 
-      <!-- WINDOW: NOTES -->
+      <!-- WINDOW: NOTES STUDIO -->
       <section class="desk-win" id="win-notes" data-win-id="win-notes">
         <div class="win-head" data-drag-handle>
           <div class="win-title-wrap">
-            <span class="win-icon">📝</span>
+            <span class="win-icon-svg c-amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg>
+            </span>
             <h2 data-i18n="navNotes">Notes</h2>
           </div>
           <div class="win-controls">
-            <button class="btn secondary xs" id="newNoteHeaderBtn" type="button">+ <span data-i18n="newNote">New</span></button>
+            <button class="btn subtle xs" id="newNoteHeaderBtn" type="button">+ <span data-i18n="newNote">New Note</span></button>
             <button class="win-btn" data-win-min="win-notes" type="button" title="Minimize">−</button>
-            <button class="win-btn" data-win-max="win-notes" type="button" title="Maximize / Restore">⤢</button>
+            <button class="win-btn" data-win-max="win-notes" type="button" title="Maximize">⤢</button>
           </div>
         </div>
         <div class="win-body" id="notesWidgetBody"></div>
         <div class="win-resize-handle" data-resize-handle="win-notes"></div>
       </section>
 
-      <!-- WINDOW: FLASHCARDS -->
-      <section class="desk-win" id="win-flashcards" data-win-id="win-flashcards">
-        <div class="win-head" data-drag-handle>
-          <div class="win-title-wrap">
-            <span class="win-icon">🃏</span>
-            <h2 data-i18n="navFlashcards">Flashcards</h2>
-            <span class="badge-pill" id="fcTodayBadge">0/0</span>
-          </div>
-          <div class="win-controls">
-            <button class="btn secondary xs" id="openNewCardModalBtn" type="button">+ <span data-i18n="addCard">New Card</span></button>
-            <button class="btn rose xs" id="openNewFolderModalBtn" type="button">+ <span data-i18n="createFolder">Folder</span></button>
-            <button class="win-btn" id="openFcHowModalBtn" type="button" title="How flashcards work">?</button>
-            <button class="win-btn" data-win-min="win-flashcards" type="button" title="Minimize">−</button>
-            <button class="win-btn" data-win-max="win-flashcards" type="button" title="Maximize / Restore">⤢</button>
-          </div>
-        </div>
-        <div class="win-body fc-studio-body" id="flashcardsWidgetBody"></div>
-        <div class="win-resize-handle" data-resize-handle="win-flashcards"></div>
-      </section>
-
       <!-- WINDOW: CALENDAR -->
       <section class="desk-win" id="win-calendar" data-win-id="win-calendar">
         <div class="win-head" data-drag-handle>
           <div class="win-title-wrap">
-            <span class="win-icon">📅</span>
+            <span class="win-icon-svg c-violet">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            </span>
             <h2 data-i18n="navCalendar">Calendar</h2>
           </div>
           <div class="win-controls">
-            <button class="win-btn" id="calPrevBtn" type="button" title="Prev">‹</button>
-            <button class="btn ghost xs" id="calTodayBtn" type="button" data-i18n="today">Today</button>
+            <button class="win-btn" id="calPrevBtn" type="button" title="Previous">‹</button>
+            <button class="btn subtle xs" id="calTodayBtn" type="button" data-i18n="today">Today</button>
             <button class="win-btn" id="calNextBtn" type="button" title="Next">›</button>
             <button class="win-btn" data-win-min="win-calendar" type="button" title="Minimize">−</button>
-            <button class="win-btn" data-win-max="win-calendar" type="button" title="Maximize / Restore">⤢</button>
+            <button class="win-btn" data-win-max="win-calendar" type="button" title="Maximize">⤢</button>
           </div>
         </div>
         <div class="win-body" id="calendarWidgetBody"></div>
         <div class="win-resize-handle" data-resize-handle="win-calendar"></div>
       </section>
 
-      <!-- WINDOW: DESKTOP BACKGROUND WALLPAPER (Your Photo -> Screen Background) -->
+      <!-- WINDOW: BACKGROUND WALLPAPER -->
       <section class="desk-win" id="win-wallpaper" data-win-id="win-wallpaper">
         <div class="win-head" data-drag-handle>
           <div class="win-title-wrap">
-            <span class="win-icon">🖼️</span>
-            <h2 data-i18n="wallpaperTitle">Desktop Background</h2>
+            <span class="win-icon-svg c-cyan">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
+            </span>
+            <h2 data-i18n="wallpaperTitle">Screen Background</h2>
           </div>
           <div class="win-controls">
             <button class="win-btn" data-win-min="win-wallpaper" type="button" title="Minimize">−</button>
-            <button class="win-btn" data-win-max="win-wallpaper" type="button" title="Maximize / Restore">⤢</button>
+            <button class="win-btn" data-win-max="win-wallpaper" type="button" title="Maximize">⤢</button>
           </div>
         </div>
         <input type="file" id="globalPhotoInput" accept="image/*" hidden />
@@ -210,45 +279,55 @@
         <div class="win-resize-handle" data-resize-handle="win-wallpaper"></div>
       </section>
 
-      <!-- Custom user-created windows are mounted inside #customWindowsHost -->
       <div id="customWindowsHost"></div>
     </main>
 
-    <!-- FLOATING BOTTOM DESKTOP DOCK -->
-    <nav class="desktop-dock" id="desktopDock" aria-label="Window Dock">
-      <button class="dock-item active" data-dock-win="win-tasks" type="button">
-        <span>⏱️</span><small data-i18n="navTasks">Tasks</small>
+    <!-- SLEEK MACOS-STYLE FLOATING SVG DOCK -->
+    <nav class="desktop-dock" id="desktopDock" aria-label="Workspace Dock">
+      <button class="dock-item" data-dock-win="win-tasks" type="button">
+        <span class="dock-icon c-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        <small data-i18n="navTasks">Tasks</small>
       </button>
-      <button class="dock-item active" data-dock-win="win-music" type="button">
-        <span>🎧</span><small data-i18n="navMusic">Music</small>
+      <button class="dock-item" data-dock-win="win-flashcards" type="button">
+        <span class="dock-icon c-rose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="14" height="13" rx="2"/><path d="M7 6V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2"/></svg></span>
+        <small data-i18n="navFlashcards">Flashcards</small>
       </button>
-      <button class="dock-item active" data-dock-win="win-notes" type="button">
-        <span>📝</span><small data-i18n="navNotes">Notes</small>
+      <button class="dock-item" data-dock-win="win-music" type="button">
+        <span class="dock-icon c-mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+        <small data-i18n="navMusic">Music</small>
       </button>
-      <button class="dock-item active" data-dock-win="win-flashcards" type="button">
-        <span>🃏</span><small data-i18n="navFlashcards">Cards</small>
+      <button class="dock-item" data-dock-win="win-notes" type="button">
+        <span class="dock-icon c-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></svg></span>
+        <small data-i18n="navNotes">Notes</small>
       </button>
-      <button class="dock-item active" data-dock-win="win-calendar" type="button">
-        <span>📅</span><small data-i18n="navCalendar">Calendar</small>
+      <button class="dock-item" data-dock-win="win-calendar" type="button">
+        <span class="dock-icon c-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>
+        <small data-i18n="navCalendar">Calendar</small>
       </button>
       <button class="dock-item" data-dock-win="win-wallpaper" type="button">
-        <span>🖼️</span><small data-i18n="navWallpaper">Background</small>
+        <span class="dock-icon c-cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg></span>
+        <small data-i18n="navWallpaper">Background</small>
       </button>
+
       <div class="dock-custom-group" id="dockCustomGroup"></div>
       <div class="dock-divider"></div>
+
       <button class="dock-item dock-new-btn" id="dockNewWinBtn" type="button">
-        <span>✨</span><small data-i18n="newWindowBtn">+ My Window</small>
+        <span class="dock-icon c-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
+        <small data-i18n="newWindowBtn">New Window</small>
       </button>
     </nav>
   </div>
 
-  <!-- FLASHCARD MODAL 1: CREATE NEW FOLDER (Color + Subject like screenshot) -->
+  <!-- FLASHCARD MODAL 1: CREATE NEW FOLDER -->
   <div class="modal-backdrop" id="fcFolderModal" hidden>
     <div class="fc-modal-card">
       <div class="fc-modal-head">
         <div class="fc-modal-title-row">
-          <span class="fc-folder-icon">📁</span>
-          <h3 data-i18n="fcNewFolderTitle">Add a New Folder</h3>
+          <span class="fc-folder-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+          </span>
+          <h3 data-i18n="fcNewFolderTitle">Ajouter un nouveau dossier</h3>
         </div>
         <button class="win-btn" id="fcFolderCloseBtn" type="button" aria-label="Close">✕</button>
       </div>
@@ -259,32 +338,34 @@
       </div>
       <form class="auth-form" id="fcFolderForm">
         <div>
-          <label class="auth-label" data-i18n="fcFolderNameLabel">Folder Name</label>
-          <input type="text" name="name" data-i18n-ph="fcFolderNamePh" placeholder="e.g. Chapter 1 — Genetics" required />
+          <label class="auth-label" data-i18n="fcFolderNameLabel">Nom du dossier</label>
+          <input type="text" name="name" data-i18n-ph="fcFolderNamePh" placeholder="ex. Chapitre 2 — Fonctions / Python" required />
         </div>
         <div>
-          <label class="auth-label" data-i18n="fcColorLabel">Choose Color</label>
+          <label class="auth-label" data-i18n="fcColorLabel">Couleur du dossier</label>
           <div class="folder-color-row" id="fcFolderColors"></div>
         </div>
         <div>
-          <label class="auth-label" data-i18n="fcSubjectLabel">Select Subject</label>
+          <label class="auth-label" data-i18n="fcSubjectLabel">Sélectionnez la matière</label>
           <select name="subject" id="fcSubjectSelect" required></select>
         </div>
         <div class="fc-modal-footer">
-          <button class="btn ghost sm" type="button" id="fcFolderCancelBtn" data-i18n="cancel">Cancel</button>
-          <button class="btn sky sm" type="submit" data-i18n="fcCreateBtn">Create</button>
+          <button class="btn ghost sm" type="button" id="fcFolderCancelBtn" data-i18n="cancel">Annuler</button>
+          <button class="btn sky sm" type="submit" data-i18n="fcCreateBtn">Créer</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- FLASHCARD MODAL 2: ADD A CARD (Recto - Question / Verso - Réponse) -->
+  <!-- FLASHCARD MODAL 2: ADD A CARD -->
   <div class="modal-backdrop" id="fcCardModal" hidden>
     <div class="fc-modal-card">
       <div class="fc-modal-head">
         <div class="fc-modal-title-row">
-          <span class="fc-folder-icon">🗂️</span>
-          <h3 data-i18n="fcNewCardTitle">Add a Card</h3>
+          <span class="fc-folder-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="14" height="13" rx="2"/><path d="M7 6V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2"/></svg>
+          </span>
+          <h3 data-i18n="fcNewCardTitle">Ajouter une carte</h3>
         </div>
         <button class="win-btn" id="fcCardCloseBtn" type="button" aria-label="Close">✕</button>
       </div>
@@ -295,57 +376,57 @@
       </div>
       <form class="auth-form" id="fcCardForm">
         <div>
-          <label class="auth-label" data-i18n="fcGroups">Folder</label>
+          <label class="auth-label" data-i18n="fcGroups">Dossier</label>
           <select name="deckId" id="fcCardDeckSelect" required></select>
         </div>
         <div>
-          <label class="auth-label" data-i18n="fcFrontLabel">Front - Question</label>
-          <textarea name="front" rows="3" data-i18n-ph="fcFrontPh" placeholder="What do you want to remember?" required></textarea>
+          <label class="auth-label" data-i18n="fcFrontLabel">Recto — Question</label>
+          <textarea name="front" rows="3" data-i18n-ph="fcFrontPh" placeholder="Que veux-tu retenir ?" required></textarea>
         </div>
         <div>
-          <label class="auth-label" data-i18n="fcBackLabel">Back - Answer</label>
-          <textarea name="back" rows="3" data-i18n-ph="fcBackPh" placeholder="The answer you want to recall" required></textarea>
+          <label class="auth-label" data-i18n="fcBackLabel">Verso — Réponse</label>
+          <textarea name="back" rows="3" data-i18n-ph="fcBackPh" placeholder="La réponse que vous souhaitez retrouver" required></textarea>
         </div>
         <div>
-          <input type="text" name="hint" data-i18n-ph="fcHintPh" placeholder="Optional memory hint..." />
+          <input type="text" name="hint" data-i18n-ph="fcHintPh" placeholder="Indice facultatif..." />
         </div>
         <div class="fc-modal-footer">
-          <button class="btn ghost sm" type="button" id="fcCardCancelBtn" data-i18n="cancel">Cancel</button>
-          <button class="btn sky sm" type="submit" data-i18n="fcAddBtn">Add</button>
+          <button class="btn ghost sm" type="button" id="fcCardCancelBtn" data-i18n="cancel">Annuler</button>
+          <button class="btn sky sm" type="submit" data-i18n="fcAddBtn">Ajouter</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- FLASHCARD MODAL 3: HOW FLASHCARDS WORK (3-step guide like screenshot) -->
+  <!-- FLASHCARD MODAL 3: HOW FLASHCARDS WORK -->
   <div class="modal-backdrop" id="fcHowModal" hidden>
     <div class="fc-how-card">
       <button class="lightbox-close" id="fcHowCloseBtn" type="button" aria-label="Close">✕</button>
       <div class="fc-how-head">
-        <h3 data-i18n="fcHowTitle">How do flashcards work?</h3>
-        <p class="muted" data-i18n="fcHowSub">Three quick steps. We manage the schedule, you just review.</p>
+        <h3 data-i18n="fcHowTitle">Comment fonctionnent les flashcards ?</h3>
+        <p class="muted" data-i18n="fcHowSub">Trois étapes rapides. Nous gérons le calendrier, tu n'as plus qu'à réviser.</p>
       </div>
       <div class="fc-how-steps">
         <div class="fc-how-step">
           <span class="fc-step-num">1</span>
           <div class="fc-step-visual">
-            <span class="fc-vis-pill">✓ <span data-i18n="answer">Answer</span></span>
+            <span class="fc-vis-pill">✓ <span data-i18n="answer">Réponse</span></span>
           </div>
           <div>
-            <strong data-i18n="fcHow1Title">Flip the card</strong>
-            <p class="muted" data-i18n="fcHow1Body">Try to recall the answer first, then flip the card to verify.</p>
+            <strong data-i18n="fcHow1Title">Retourne la carte</strong>
+            <p class="muted" data-i18n="fcHow1Body">Essaie d'abord de retrouver la réponse, puis retourne la carte pour vérifier.</p>
           </div>
         </div>
         <div class="fc-how-step">
           <span class="fc-step-num">2</span>
           <div class="fc-step-visual">
-            <span class="rate-pill easy">🔥 <span data-i18n="easy">Easy</span></span>
-            <span class="rate-pill medium">🔥 <span data-i18n="good">Medium</span></span>
-            <span class="rate-pill hard">🔥 <span data-i18n="again">Hard</span></span>
+            <span class="rate-pill easy"><span class="r-dot"></span><span data-i18n="easy">Easy</span></span>
+            <span class="rate-pill medium"><span class="r-dot"></span><span data-i18n="good">Medium</span></span>
+            <span class="rate-pill hard"><span class="r-dot"></span><span data-i18n="again">Hard</span></span>
           </div>
           <div>
-            <strong data-i18n="fcHow2Title">Rate yourself</strong>
-            <p class="muted" data-i18n="fcHow2Body">Be honest: did the answer come easily?</p>
+            <strong data-i18n="fcHow2Title">Évalue-toi</strong>
+            <p class="muted" data-i18n="fcHow2Body">Sois honnête : la réponse est-elle venue facilement ?</p>
           </div>
         </div>
         <div class="fc-how-step">
@@ -358,36 +439,38 @@
                 <span class="tl-dot easy"></span>
               </div>
               <div class="fc-tl-labels">
-                <span data-i18n="fcSoon">Soon</span>
-                <span data-i18n="fcLater">Later</span>
+                <span data-i18n="fcSoon">Bientôt</span>
+                <span data-i18n="fcLater">Plus tard</span>
               </div>
             </div>
           </div>
           <div>
-            <strong data-i18n="fcHow3Title">We schedule the next review</strong>
-            <p class="muted" data-i18n="fcHow3Body">Hard cards come back sooner, easy ones come back later.</p>
+            <strong data-i18n="fcHow3Title">On programme la suite</strong>
+            <p class="muted" data-i18n="fcHow3Body">Les cartes difficiles reviennent plus vite, les faciles plus tard.</p>
           </div>
         </div>
       </div>
       <div style="text-align:center;">
-        <button class="btn sky fc-start-pill" id="fcHowStartBtn" type="button"><span data-i18n="fcStartBtn">Start</span> →</button>
+        <button class="btn sky fc-start-pill" id="fcHowStartBtn" type="button"><span data-i18n="fcStartBtn">Commencer</span> →</button>
       </div>
     </div>
   </div>
 
   <!-- CREATE YOUR OWN WINDOW MODAL -->
   <div class="modal-backdrop" id="createWinModal" hidden>
-    <div class="auth-card">
-      <button class="lightbox-close" id="createWinCloseBtn" type="button" aria-label="Close">✕</button>
-      <div class="auth-header">
-        <div class="brand-mark auth-mark">✨</div>
-        <h3 data-i18n="createWindowTitle">Create Your Own Window</h3>
-        <p class="muted" data-i18n="createWindowSub">Add a custom movable window to your study desktop.</p>
+    <div class="fc-modal-card">
+      <div class="fc-modal-head">
+        <div class="fc-modal-title-row">
+          <span class="fc-folder-icon">+</span>
+          <h3 data-i18n="createWindowTitle">Create Your Own Window</h3>
+        </div>
+        <button class="win-btn" id="createWinCloseBtn" type="button" aria-label="Close">✕</button>
       </div>
+      <p class="muted" data-i18n="createWindowSub">Add a custom movable widget to your desktop.</p>
       <form class="auth-form" id="createWinForm">
         <div>
           <label class="auth-label" data-i18n="winTitleLabel">Window Title</label>
-          <input type="text" name="title" data-i18n-ph="winTitlePh" placeholder="e.g. Exam Countdown, Formulas..." required />
+          <input type="text" name="title" data-i18n-ph="winTitlePh" placeholder="e.g. Bac Tunisie Countdown..." required />
         </div>
         <div class="auth-row-2">
           <div>
@@ -395,17 +478,17 @@
             <select name="type" id="customWinTypeSelect">
               <option value="note" data-i18n="typeNote">Sticky Note</option>
               <option value="checklist" data-i18n="typeChecklist">Checklist</option>
-              <option value="countdown" data-i18n="typeCountdown">Goal Countdown</option>
+              <option value="countdown" data-i18n="typeCountdown">Exam Countdown</option>
               <option value="embed" data-i18n="typeEmbed">Web / Embed URL</option>
             </select>
           </div>
           <div>
             <label class="auth-label" data-i18n="winColorLabel">Accent Color</label>
             <select name="accent">
-              <option value="accent">Amber / Warm</option>
-              <option value="sage">Emerald / Sage</option>
-              <option value="violet">Violet / Lo-Fi</option>
-              <option value="rose">Rose / Sunset</option>
+              <option value="accent">Sapphire Blue</option>
+              <option value="sage">Emerald Mint</option>
+              <option value="violet">Violet</option>
+              <option value="rose">Rose</option>
             </select>
           </div>
         </div>
@@ -414,15 +497,17 @@
           <input type="date" name="targetDate" />
         </div>
         <div id="customWinEmbedField" hidden>
-          <label class="auth-label" data-i18n="winEmbedUrlLabel">Embed URL (YouTube, Spotify, etc.)</label>
+          <label class="auth-label" data-i18n="winEmbedUrlLabel">Embed URL</label>
           <input type="text" name="embedUrl" placeholder="https://..." />
         </div>
-        <button class="btn primary auth-submit" type="submit" data-i18n="createBtn">Create Window</button>
+        <div class="fc-modal-footer">
+          <button class="btn sky sm" type="submit" data-i18n="createBtn">Create Window</button>
+        </div>
       </form>
     </div>
   </div>
 
-  <!-- STEP-BY-STEP INTERACTIVE TUTORIAL OVERLAY -->
+  <!-- INTERACTIVE TUTORIAL OVERLAY -->
   <div class="tour-overlay" id="tourOverlay" hidden>
     <div class="tour-highlight" id="tourHighlight" hidden></div>
     <div class="tour-card" id="tourCard">
@@ -435,28 +520,26 @@
       <div class="tour-dots" id="tourDots"></div>
       <div class="tour-actions">
         <button class="btn ghost sm" id="tourPrevBtn" type="button" data-i18n="back">Back</button>
-        <button class="btn primary sm" id="tourNextBtn" type="button" data-i18n="next">Next</button>
+        <button class="btn sky sm" id="tourNextBtn" type="button" data-i18n="next">Next</button>
       </div>
     </div>
   </div>
 
-  <!-- AUTH MODAL (SUPABASE CLOUD SIGN IN / SIGN UP) -->
+  <!-- AUTH MODAL (SUPABASE CLOUD) -->
   <div class="modal-backdrop" id="authModal" hidden>
-    <div class="auth-card">
-      <button class="lightbox-close" id="authCloseBtn" type="button" aria-label="Close">✕</button>
-      <div class="auth-header">
-        <div class="brand-mark auth-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none">
-            <path d="M5 14.5L16 6L27 14.5V25.5C27 26.3 26.3 27 25.5 27H6.5C5.7 27 5 26.3 5 25.5V14.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M12.5 27V18.5C12.5 17.7 13.2 17 14 17H18C18.8 17 19.5 17.7 19.5 18.5V27" stroke="currentColor" stroke-width="2"/>
-            <circle cx="16" cy="12" r="1.5" fill="currentColor"/>
-          </svg>
+    <div class="fc-modal-card" style="max-width:410px;">
+      <div class="fc-modal-head">
+        <div class="fc-modal-title-row">
+          <span class="fc-folder-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Z"/></svg>
+          </span>
+          <h3 data-i18n="siteBrand">www.studywithme</h3>
         </div>
-        <h3 data-i18n="siteBrand">www.studywithme</h3>
-        <p class="muted" data-i18n="authSubtitle">Sign in to save your windows, notes, flashcards, tasks, calendar, and background photo across devices.</p>
+        <button class="win-btn" id="authCloseBtn" type="button" aria-label="Close">✕</button>
       </div>
+      <p class="muted" data-i18n="authSubtitle">Sign in with Supabase Cloud to save your workspace across devices.</p>
 
-      <div class="segmented auth-tabs" id="authTabs">
+      <div class="segmented full" id="authTabs">
         <button class="seg-btn active" type="button" data-auth-tab="signin" data-i18n="signIn">Sign In</button>
         <button class="seg-btn" type="button" data-auth-tab="signup" data-i18n="signUp">Create Account</button>
       </div>
@@ -473,7 +556,7 @@
           <label class="auth-label" data-i18n="password">Password</label>
           <input type="password" name="password" placeholder="••••••••" autocomplete="current-password" required />
         </div>
-        <button class="btn primary auth-submit" type="submit" data-i18n="signIn">Sign In</button>
+        <button class="btn sky auth-submit" type="submit" data-i18n="signIn">Sign In</button>
       </form>
 
       <form class="auth-form" id="signUpForm" hidden>
@@ -491,7 +574,7 @@
             <input type="password" name="password" placeholder="Min 6 chars" autocomplete="new-password" minlength="6" required />
           </div>
           <div>
-            <label class="auth-label" data-i18n="confirmPassword">Confirm Password</label>
+            <label class="auth-label" data-i18n="confirmPassword">Confirm</label>
             <input type="password" name="confirmPassword" placeholder="Repeat" autocomplete="new-password" minlength="6" required />
           </div>
         </div>
@@ -499,42 +582,36 @@
           <input type="checkbox" name="importGuest" checked />
           <span data-i18n="importGuestData">Save my current desk into this cloud account</span>
         </label>
-        <button class="btn primary auth-submit" type="submit" data-i18n="signUp">Create Account</button>
+        <button class="btn sky auth-submit" type="submit" data-i18n="signUp">Create Account</button>
       </form>
 
       <div class="auth-footer">
-        <button class="btn ghost sm" id="continueGuestBtn" type="button" data-i18n="continueGuest">Continue as Guest</button>
+        <button class="btn ghost xs" id="continueGuestBtn" type="button" data-i18n="continueGuest">Continue as Guest</button>
       </div>
     </div>
   </div>
 
-  <!-- ACCOUNT PROFILE & CLOUD SYNC MODAL -->
+  <!-- ACCOUNT & CLOUD SYNC MODAL -->
   <div class="modal-backdrop" id="accountModal" hidden>
-    <div class="auth-card">
+    <div class="fc-modal-card" style="max-width:410px;">
       <button class="lightbox-close" id="accountCloseBtn" type="button" aria-label="Close">✕</button>
-      <div class="auth-header">
+      <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;">
         <div class="account-big-avatar" id="accountModalAvatar">K</div>
         <h3 id="accountModalName">Account</h3>
         <p class="muted" id="accountModalIdentifier"></p>
       </div>
-
       <div class="account-stats-grid" id="accountModalStats"></div>
-
-      <p class="muted" style="text-align:center;line-height:1.45;" data-i18n="localSyncNote">
-        Cloud Sync active with Supabase — your workspace syncs automatically across your devices.
-      </p>
-
+      <p class="muted" style="text-align:center;line-height:1.45;" data-i18n="localSyncNote">Supabase Cloud Sync is active.</p>
       <div class="account-modal-actions">
-        <button class="btn primary" id="cloudSyncNowBtn" type="button">☁️ <span data-i18n="syncNow">Sync Now</span></button>
-        <button class="btn secondary" id="exportBackupBtn" type="button">⬇ <span data-i18n="exportBackup">Download Backup (.json)</span></button>
-        <button class="btn secondary" id="importBackupBtn" type="button">⬆ <span data-i18n="importBackup">Restore Backup</span></button>
+        <button class="btn sky sm" id="cloudSyncNowBtn" type="button" data-i18n="syncNow">Sync Now</button>
+        <button class="btn subtle sm" id="exportBackupBtn" type="button" data-i18n="exportBackup">Download Backup (.json)</button>
+        <button class="btn subtle sm" id="importBackupBtn" type="button" data-i18n="importBackup">Restore Backup</button>
         <input type="file" id="importBackupInput" accept="application/json,.json" hidden />
-        <button class="btn danger" id="signOutBtn" type="button" data-i18n="signOut">Sign Out</button>
+        <button class="btn danger sm" id="signOutBtn" type="button" data-i18n="signOut">Sign Out</button>
       </div>
     </div>
   </div>
 
-  <!-- TOAST -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script type="module" src="./js/app.js"></script>
