@@ -216,21 +216,18 @@
       </div>
 
       <div class="auth-error" id="authError" hidden></div>
+      <div class="auth-info" id="authInfo" hidden></div>
 
       <!-- Sign In Form -->
       <form class="auth-form" id="signInForm">
         <div>
-          <label class="auth-label" data-i18n="emailOrUser">Email or Username</label>
-          <input type="text" name="identifier" placeholder="you@example.com" autocomplete="username" required />
+          <label class="auth-label" data-i18n="emailOrUser">Email</label>
+          <input type="email" name="identifier" placeholder="you@example.com" autocomplete="email" required />
         </div>
         <div>
           <label class="auth-label" data-i18n="password">Password</label>
           <input type="password" name="password" placeholder="••••••••" autocomplete="current-password" required />
         </div>
-        <label class="auth-check">
-          <input type="checkbox" name="remember" checked />
-          <span>Remember me on this device</span>
-        </label>
         <button class="btn primary auth-submit" type="submit" data-i18n="signIn">Sign In</button>
       </form>
 
@@ -241,8 +238,8 @@
           <input type="text" name="name" placeholder="Khalil" autocomplete="name" required />
         </div>
         <div>
-          <label class="auth-label" data-i18n="emailOrUser">Email or Username</label>
-          <input type="text" name="identifier" placeholder="you@example.com" autocomplete="username" required />
+          <label class="auth-label" data-i18n="emailOrUser">Email</label>
+          <input type="email" name="identifier" placeholder="you@example.com" autocomplete="email" required />
         </div>
         <div class="auth-row-2">
           <div>
@@ -284,6 +281,7 @@
       </p>
 
       <div class="account-modal-actions">
+        <button class="btn primary" id="cloudSyncNowBtn" type="button">☁️ <span data-i18n="syncNow">Sync Now</span></button>
         <button class="btn secondary" id="exportBackupBtn" type="button">⬇ <span data-i18n="exportBackup">Download Backup (.json)</span></button>
         <button class="btn secondary" id="importBackupBtn" type="button">⬆ <span data-i18n="importBackup">Restore Backup</span></button>
         <input type="file" id="importBackupInput" accept="application/json,.json" hidden />
