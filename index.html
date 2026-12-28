@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="library">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maison d'Étude — Desktop Study Home</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-grain"></div>
+  </div>
+
+  <div class="desktop-app">
+    <!-- Single Compact Desktop Topbar -->
+    <header class="desktop-topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M5 14.5L16 6L27 14.5V25.5C27 26.3 26.3 27 25.5 27H6.5C5.7 27 5 26.3 5 25.5V14.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12.5 27V18.5C12.5 17.7 13.2 17 14 17H18C18.8 17 19.5 17.7 19.5 18.5V27" stroke="currentColor" stroke-width="2"/>
+            <circle cx="16" cy="12" r="1.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1>Maison d'Étude</h1>
+          <span id="liveGreeting">Welcome home to your desk</span>
+        </div>
+      </div>
+
+      <!-- Integrated Focus / Pomodoro Timer Bar -->
+      <div class="topbar-focus-bar">
+        <span class="timer-pulse" id="topbarTimerDot"></span>
+        <span class="timer-task-label" id="topbarTimerLabel" data-i18n="focusSession">Focus Session</span>
+        <span class="timer-readout" id="topbarTimerClock">25:00</span>
+        <div class="timer-quick-presets">
+          <button class="chip-xs" type="button" data-pomo-min="25">25m</button>
+          <button class="chip-xs" type="button" data-pomo-min="45">45m</button>
+          <button class="chip-xs" type="button" data-pomo-min="5">5m</button>
+        </div>
+        <button class="icon-btn-sm primary" id="topbarTimerToggle" type="button" title="Start / Pause">▶</button>
+        <button class="icon-btn-sm" id="topbarTimerReset" type="button" title="Reset">↺</button>
+      </div>
+
+      <!-- Right Controls: Theme Swatches, EN/FR, Live Clock -->
+      <div class="topbar-utilities">
+        <div class="theme-swatches" role="group" aria-label="Room Theme">
+          <button class="theme-swatch active" data-theme-set="library" title="Warm Library" type="button"></button>
+          <button class="theme-swatch" data-theme-set="midnight" title="Midnight Lo-Fi" type="button"></button>
+          <button class="theme-swatch" data-theme-set="matcha" title="Matcha Morning" type="button"></button>
+          <button class="theme-swatch" data-theme-set="sunset" title="Golden Café" type="button"></button>
+        </div>
+        <button class="pill-btn glow-toggle-btn active" id="glowToggleBtn" type="button" title="Toggle Glow Intensity">✨ Glow</button>
+        <button class="pill-btn" id="langToggleBtn" type="button" title="Switch EN / FR">EN · FR</button>
+        <div class="clock-pill">
+          <strong id="liveClock">21:34</strong>
+          <span id="liveDate">Mon, Dec 28</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ALL-IN-ONE DESKTOP BENTO WORKSPACE -->
+    <main class="desktop-grid" id="desktopGrid">
+
+      <!-- ROW 1: PHOTO & AMBIENCE (3 cols) | TIMED TASKS (5 cols) | MUSIC YT & SPOTIFY (4 cols) -->
+
+      <!-- WIDGET 1: YOUR PHOTO CORNER + ROOM SOUNDSCAPES -->
+      <section class="widget span-3" id="widget-photo" data-widget="photo">
+        <div class="widget-head">
+          <div class="widget-title-wrap">
+            <span class="widget-icon">🖼️</span>
+            <h2 data-i18n="deskPhotoTitle">Your Photo</h2>
+          </div>
+          <div class="widget-head-actions">
+            <button class="icon-btn-xs" id="quickUploadPhotoBtn" type="button" title="Upload your photo">＋</button>
+            <button class="icon-btn-xs" data-expand-widget="widget-photo" type="button" title="Expand">⤢</button>
+          </div>
+        </div>
+        <input type="file" id="globalPhotoInput" accept="image/*" hidden />
+        <div class="widget-body" id="photoWidgetBody"></div>
+      </section>
+
+      <!-- WIDGET 2: TÂCHES WITH TIME (TIMED TASKS) -->
+      <section class="widget span-5" id="widget-tasks" data-widget="tasks">
+        <div class="widget-head">
+          <div class="widget-title-wrap">
+            <span class="widget-icon">⏱️</span>
+            <h2 data-i18n="navTasks">Tasks &amp; Time</h2>
+            <span class="badge-pill" id="tasksSummaryBadge">0/0</span>
+          </div>
+          <div class="widget-head-actions">
+            <div class="segmented compact" id="taskFilterSeg">
+              <button class="seg-btn active" type="button" data-tfilter="today" data-i18n="today">Today</button>
+              <button class="seg-btn" type="button" data-tfilter="all" data-i18n="all">All</button>
+              <button class="seg-btn" type="button" data-tfilter="completed" data-i18n="completed">Done</button>
+            </div>
+            <button class="icon-btn-xs" data-expand-widget="widget-tasks" type="button" title="Expand">⤢</button>
+          </div>
+        </div>
+        <div class="widget-body" id="tasksWidgetBody"></div>
+      </section>
+
+      <!-- WIDGET 3: MUSIC LOUNGE (YOUTUBE + SPOTIFY) — Persistent DOM -->
+      <section class="widget span-4" id="widget-music" data-widget="music">
+        <div class="widget-head">
+          <div class="widget-title-wrap">
+            <span class="widget-icon">🎧</span>
+            <h2 data-i18n="navMusic">Music · YT &amp; Spotify</h2>
+          </div>
+          <div class="widget-head-actions">
+            <div class="segmented compact" id="musicSourceTabs">
+              <button class="seg-btn active" data-source="youtube" type="button">YouTube</button>
+              <button class="seg-btn" data-source="spotify" type="button">Spotify</button>
+            </div>
+            <button class="icon-btn-xs" data-expand-widget="widget-music" type="button" title="Expand">⤢</button>
+          </div>
+        </div>
+        <div class="widget-body music-widget-body">
+          <form class="inline-form" id="musicUrlForm">
+            <input type="text" id="musicUrlInput" placeholder="Paste YouTube or Spotify URL..." autocomplete="off" />
+            <button class="btn primary sm" type="submit" data-i18n="loadTrack">Load</button>
+          </form>
+          <div class="embed-shell" id="musicEmbedShell"></div>
+          <div class="preset-chips compact" id="musicPresetChips"></div>
+          <div class="ambient-mini-strip" id="ambientSliders"></div>
+        </div>
+      </section>
+
+      <!-- ROW 2: NOTES (4 cols) | FLASHCARDS (4 cols) | CALENDRIER (4 cols) -->
+
+      <!-- WIDGET 4: NOTES -->
+      <section class="widget span-4" id="widget-notes" data-widget="notes">
+        <div class="widget-head">
+          <div class="widget-title-wrap">
+            <span class="widget-icon">📝</span>
+            <h2 data-i18n="navNotes">Notes</h2>
+          </div>
+          <div class="widget-head-actions">
+            <button class="btn secondary xs" id="newNoteHeaderBtn" type="button">+ <span data-i18n="newNote">New</span></button>
+            <button class="icon-btn-xs" data-expand-widget="widget-notes" type="button" title="Expand">⤢</button>
+          </div>
+        </div>
+        <div class="widget-body" id="notesWidgetBody"></div>
+      </section>
+
+      <!-- WIDGET 5: FLASHCARDS -->
+      <section class="widget span-4" id="widget-flashcards" data-widget="flashcards">
+        <div class="widget-head">
+          <div class="widget-title-wrap">
+            <span class="widget-icon">🃏</span>
+            <h2 data-i18n="navFlashcards">Flashcards</h2>
+          </div>
+          <div class="widget-head-actions">
+            <div class="segmented compact" id="fcModeSeg">
+              <button class="seg-btn active" type="button" data-fcmode="study" data-i18n="studyMode">Study</button>
+              <button class="seg-btn" type="button" data-fcmode="manage" data-i18n="manageCards">Edit</button>
+            </div>
+            <button class="icon-btn-xs" data-expand-widget="widget-flashcards" type="button" title="Expand">⤢</button>
+          </div>
+        </div>
+        <div class="widget-body" id="flashcardsWidgetBody"></div>
+      </section>
+
+      <!-- WIDGET 6: CALENDRIER / CALENDAR -->
+      <section class="widget span-4" id="widget-calendar" data-widget="calendar">
+        <div class="widget-head">
+          <div class="widget-title-wrap">
+            <span class="widget-icon">📅</span>
+            <h2 data-i18n="navCalendar">Calendrier</h2>
+          </div>
+          <div class="widget-head-actions">
+            <button class="icon-btn-xs" id="calPrevBtn" type="button" title="Previous month">‹</button>
+            <button class="btn ghost xs" id="calTodayBtn" type="button" data-i18n="today">Today</button>
+            <button class="icon-btn-xs" id="calNextBtn" type="button" title="Next month">›</button>
+            <button class="icon-btn-xs" data-expand-widget="widget-calendar" type="button" title="Expand">⤢</button>
+          </div>
+        </div>
+        <div class="widget-body" id="calendarWidgetBody"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Backdrop when any widget is expanded -->
+  <div class="expand-backdrop" id="expandBackdrop" hidden></div>
+
+  <!-- Photo Lightbox Modal -->
+  <div class="modal-backdrop" id="photoLightbox" hidden>
+    <div class="lightbox-card">
+      <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close">✕</button>
+      <img id="lightboxImg" src="" alt="" />
+      <div class="lightbox-caption">
+        <div>
+          <h4 id="lightboxTitle"></h4>
+          <span id="lightboxDate" class="muted"></span>
+        </div>
+        <div class="lightbox-actions">
+          <button class="btn secondary sm" id="lightboxSetDeskBtn" type="button" data-i18n="pinToDesk">Pin to Desk</button>
+          <button class="btn danger sm" id="lightboxDeleteBtn" type="button" data-i18n="delete">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
