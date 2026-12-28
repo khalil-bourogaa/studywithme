@@ -1,305 +1,239 @@
 /* ==========================================================================
-   www.studywithme — Storage, Bac Tunisie Subjects, IndexedDB & EN/FR/AR i18n
+   Storage, IndexedDB Photo Store, Curated Defaults & EN/FR Localization
    ========================================================================== */
 
-const STATE_KEY = 'study_with_me_state_v3';
-const LEGACY_KEYS = ['study_with_me_state_v2', 'maison_etude_state_v1'];
+const STATE_KEY = 'maison_etude_state_v1';
+const ACCOUNTS_KEY = 'maison_etude_accounts_v1';
+const SESSION_KEY = 'maison_etude_session_v1';
 const DB_NAME = 'maison_etude_photos_db';
 const STORE_NAME = 'photos';
 
-export const BAC_SUBJECTS = [
-  { id: 'Maths', label: 'Maths', color: '#3b9eff' },
-  { id: 'Physique', label: 'Physique', color: '#8b5cf6' },
-  { id: 'SVT', label: 'SVT', color: '#10b981' },
-  { id: 'Français', label: 'Français', color: '#ec4899' },
-  { id: 'Chimie', label: 'Chimie', color: '#06b6d4' },
-  { id: 'Anglais', label: 'Anglais', color: '#f59e0b' },
-  { id: 'عربيّة', label: 'عربيّة', color: '#ef4444' },
-  { id: 'فلسفة', label: 'فلسفة', color: '#a855f7' },
-  { id: 'Espagnol', label: 'Espagnol', color: '#f97316' },
-  { id: 'Informatique (Python)', label: 'Informatique (Python)', color: '#22d3ee' },
-  { id: 'Économie & Gestion', label: 'Économie & Gestion', color: '#14b8a6' },
-  { id: 'Histoire-Géo', label: 'Histoire-Géo', color: '#eab308' },
-  { id: 'نصائح و توجيه', label: 'نصائح و توجيه', color: '#64748b' },
-];
-
-export const FLASHCARD_SUBJECTS = BAC_SUBJECTS.map((s) => s.label);
-
-export const FOLDER_COLORS = [
-  { id: 'sky', hex: '#3b9eff', label: 'Sapphire Blue' },
-  { id: 'rose', hex: '#e84c7c', label: 'Rose' },
-  { id: 'mint', hex: '#2dd4bf', label: 'Emerald' },
-  { id: 'amber', hex: '#f59e0b', label: 'Amber' },
-  { id: 'violet', hex: '#8b5cf6', label: 'Violet' },
-  { id: 'coral', hex: '#f97316', label: 'Coral' },
-  { id: 'cyan', hex: '#22d3ee', label: 'Cyan' },
-  { id: 'indigo', hex: '#6366f1', label: 'Indigo' },
-];
-
 export const I18N = {
   en: {
-    siteBrand: 'www.studywithme',
-    goodMorning: 'Good morning',
-    goodAfternoon: 'Good afternoon',
-    goodEvening: 'Good evening',
-    heroMotto: 'Calm focus, steady progress — one session at a time.',
-    focusSession: 'Focus',
-    tidyLayout: 'Align Grid',
-    snapGrid: 'Snap to Grid',
-    tourBtn: 'Guide',
-    settingsTitle: 'Workspace Settings',
-    themeLabel: 'Theme',
-    glowLabel: 'Glow Effect',
-    langLabel: 'Language',
-    heroClockLabel: 'Desktop Clock',
-    newWindowBtn: 'New Window',
-    navWallpaper: 'Background',
-    navTasks: 'Tasks',
+    brandSubtitle: 'Cozy Study Home',
+    readyToFocus: 'Ready to focus',
+    navHome: 'Home Desk',
+    navTasks: 'Tasks & Timer',
     navNotes: 'Notes',
     navFlashcards: 'Flashcards',
     navCalendar: 'Calendar',
-    navMusic: 'Music',
-    connectSpotify: 'Connect Spotify',
-    connectYoutube: 'Connect YouTube',
-    savePlaylist: 'Save Link',
+    navMusic: 'Music Lounge',
+    navPhotos: 'Photo Corner',
+    roomMood: 'Room Atmosphere',
+    miniPlayer: 'Music Bar',
+    focusSession: 'Focus Session',
+    musicPlayerTitle: 'Study Music Player',
+    musicPlayerSub: 'Stream YouTube or Spotify playlists without interrupting your study session.',
     loadTrack: 'Load',
-    today: 'Today',
-    all: 'All',
-    completed: 'Done',
-    plannedTime: 'Planned',
-    loggedTime: 'Logged',
-    startFocus: 'Focus',
+    curatedStations: 'Curated Study Stations',
+    ambientMixerTitle: 'Room Soundscapes',
+    ambientMixerSub: 'Layer cozy offline ambient textures generated live in your browser.',
+    muteAll: 'Mute All',
+    ambientTip: 'Tip: Music & soundscapes stay active while you switch to Notes, Flashcards, Calendar, or Tasks.',
+    openLounge: 'Open Lounge',
+    pinToDesk: 'Pin to Home Desk',
+    setProfilePhoto: 'Set as Profile Photo',
+    delete: 'Delete',
+    welcomeBack: 'Welcome home to your desk',
+    goodMorning: 'Good morning',
+    goodAfternoon: 'Good afternoon',
+    goodEvening: 'Good evening',
+    deskQuote: 'Small, steady sessions build remarkable mastery. Put on your music, pick one task, and breathe.',
+    tasksToday: 'Tasks Today',
+    plannedTime: 'Planned Time',
+    cardsMastered: 'Cards Mastered',
+    notesSaved: 'Notes Saved',
+    deskPhotoTitle: 'Your Desk Photo',
+    changePhoto: 'Upload / Change',
+    focusTimerTitle: 'Pomodoro Focus Timer',
+    start: 'Start',
+    pause: 'Pause',
+    reset: 'Reset',
+    upcomingTasks: 'Today’s Timed Tasks',
+    viewAll: 'View all',
+    recentNotes: 'Recent Notes',
+    quickMusic: 'Now in Music Lounge',
+    upcomingEvents: 'Upcoming on Calendar',
+    addTask: 'Add Timed Task',
+    taskTitleLabel: 'Task title',
+    taskTitlePh: 'e.g. Review Organic Chemistry Ch. 4',
+    dateLabel: 'Date',
+    startTimeLabel: 'Start time',
+    durationLabel: 'Duration (min)',
+    subjectLabel: 'Subject',
+    priorityLabel: 'Priority',
     high: 'High',
     medium: 'Medium',
     low: 'Low',
-    taskTitlePh: 'What are you studying? (e.g. Intégrales Maths)...',
-    startTimeLabel: 'Time',
-    durationLabel: 'Min',
-    priorityLabel: 'Priority',
+    addBtn: 'Add Task',
+    all: 'All',
+    today: 'Today',
+    completed: 'Completed',
+    startFocus: 'Focus',
+    running: 'Running',
     newNote: 'New Note',
-    writeTab: 'Write',
-    previewTab: 'Preview',
-    pin: 'Pin',
+    searchNotes: 'Search notes...',
     exportMd: 'Export .md',
-    delete: 'Delete',
+    pin: 'Pin',
+    pinned: 'Pinned',
+    newDeck: 'New Deck',
+    addCard: 'Add Card',
+    studyMode: 'Study Mode',
+    manageCards: 'Manage Cards',
+    tapToFlip: 'Click card or press Space to flip',
     question: 'Question',
     answer: 'Answer',
-    tapToFlip: 'Click card or press Space to flip',
-    again: 'Hard',
-    good: 'Medium',
+    again: 'Again',
+    good: 'Good',
     easy: 'Easy',
     shuffle: 'Shuffle',
-    addCard: 'New Card',
-    createFolder: 'Create Folder',
-    fcGroups: 'Folders',
-    fcAll: 'All Cards',
-    fcCompletedToday: 'completed today',
-    fcNewCardTitle: 'Add a Card',
-    fcNewFolderTitle: 'Create a New Folder',
-    fcFolderNameLabel: 'Folder Name',
-    fcFolderNamePh: 'e.g. Chapitre 2 — Fonctions / Python',
-    fcColorLabel: 'Folder Color',
-    fcSubjectLabel: 'Subject (Matière)',
-    fcSelectSubjectPh: 'Select your subject...',
-    fcFrontLabel: 'Front — Question',
-    fcFrontPh: 'What do you want to remember?',
-    fcBackLabel: 'Back — Answer',
-    fcBackPh: 'The answer you want to recall',
-    fcHintPh: 'Optional memory hint...',
-    fcNewBadge: 'New',
-    fcHowTitle: 'How do flashcards work?',
-    fcHowSub: 'Three simple steps. We schedule your reviews, you just focus.',
-    fcHow1Title: 'Flip the card',
-    fcHow1Body: 'Try to recall the answer first, then flip the card to check.',
-    fcHow2Title: 'Rate yourself',
-    fcHow2Body: 'Be honest: did the answer come easily?',
-    fcHow3Title: 'Smart scheduling',
-    fcHow3Body: 'Hard cards return sooner, easy ones return later.',
-    fcSoon: 'Soon',
-    fcLater: 'Later',
-    fcStartBtn: 'Start Reviewing',
-    fcNoCards: 'No cards in this folder yet.',
-    fcCreateBtn: 'Create Folder',
-    fcAddBtn: 'Add Card',
-    eventTitlePh: 'Add exam or study session...',
+    prev: 'Prev',
+    next: 'Next',
+    addEvent: 'Schedule Event',
+    eventTitlePh: 'e.g. Calculus Midterm Exam',
+    categoryLabel: 'Category',
     exam: 'Exam',
-    study: 'Study',
+    study: 'Study Session',
     deadline: 'Deadline',
     personal: 'Personal',
-    noEventsDay: 'No events scheduled for this day.',
-    wallpaperTitle: 'Screen Background',
-    uploadWallpaper: 'Upload Your Background Photo',
-    bgDimLabel: 'Dim Overlay',
-    bgBlurLabel: 'Blur',
-    bgClearBtn: 'No Image',
-    yourNamePh: 'Your name...',
+    saveEvent: 'Save to Calendar',
+    noEventsDay: 'No events or tasks on this day yet.',
+    uploadPhotoTitle: 'Add Your Own Photo',
+    dropzoneText: 'Click or drag a photo here (JPG, PNG, WEBP)',
+    captionLabel: 'Photo caption',
+    captionPh: 'e.g. Sunset at the library',
+    frameStyleLabel: 'Frame style',
+    polaroidFrame: 'Classic Polaroid',
+    archFrame: 'Soft Arch',
+    profileSettings: 'Your Study Profile',
+    yourNameLabel: 'Your name',
+    studyGoalLabel: 'Daily motto / goal',
+    saveProfile: 'Save Profile',
+    photoWallTitle: 'Personal Photo Wall & Vision Board',
     signIn: 'Sign In',
     signUp: 'Create Account',
     signOut: 'Sign Out',
+    account: 'Account',
     saved: 'Saved',
-    authSubtitle: 'Sign in with Supabase Cloud to save your windows, flashcards, notes, tasks, calendar, and background photo across all devices.',
+    authSubtitle: 'Sign in to save your notes, flashcards, tasks, calendar, and photos.',
     emailOrUser: 'Email',
     password: 'Password',
     confirmPassword: 'Confirm Password',
     displayName: 'Display Name',
-    importGuestData: 'Save my current desk into this cloud account',
+    importGuestData: 'Save my current desk items into this cloud account',
     continueGuest: 'Continue as Guest',
     exportBackup: 'Download Backup (.json)',
     importBackup: 'Restore Backup',
-    localSyncNote: 'Supabase Cloud Sync is active — every change saves automatically across your devices.',
+    localSyncNote: 'Cloud Sync active with Supabase — your notes, tasks, flashcards, calendar, and photos sync across all your devices.',
     syncNow: 'Sync Now',
-    createWindowTitle: 'Create Your Own Window',
-    createWindowSub: 'Add a custom movable widget to your desktop.',
-    winTitleLabel: 'Window Title',
-    winTitlePh: 'e.g. Bac Tunisie Countdown, Python Snippets...',
-    winTypeLabel: 'Window Type',
-    typeNote: 'Sticky Note',
-    typeChecklist: 'Checklist',
-    typeCountdown: 'Exam Countdown',
-    typeEmbed: 'Web / Embed URL',
-    winColorLabel: 'Accent Color',
-    winTargetDateLabel: 'Target Date',
-    winEmbedUrlLabel: 'Embed URL (YouTube, Spotify, etc.)',
-    createBtn: 'Create Window',
-    cancel: 'Cancel',
-    next: 'Next',
-    back: 'Back',
-    finish: 'Start Studying',
-    resetLayoutToast: 'Windows aligned to grid',
-    tourSteps: [
-      {
-        title: 'Welcome to www.studywithme',
-        body: 'Your calm, luminous desktop study space. Open only the tools you need from the bottom dock, or click Align Grid to arrange everything cleanly.',
-        target: '.desktop-topbar',
-      },
-      {
-        title: 'Move, Resize & Snap to Grid',
-        body: 'Drag any window header to move it (it snaps cleanly to the 24px grid), resize from the bottom-right corner, or click ⤢ for full-screen focus.',
-        target: '.desktop-dock',
-      },
-      {
-        title: 'Bac Tunisie Flashcards Studio',
-        body: 'Create color-coded folders for Maths, Physique, SVT, Chimie, Français, Anglais, عربيّة, فلسفة, Espagnol, and Informatique (Python) — then flip and rate Easy, Medium, or Hard.',
-        target: '[data-dock-win="win-flashcards"]',
-      },
-      {
-        title: 'Connect Spotify & YouTube Easily',
-        body: 'Open Music to connect your Spotify or YouTube account, save your favorite study playlists, and layer offline Rain, Brown Noise, Fire, or Wind sounds.',
-        target: '[data-dock-win="win-music"]',
-      },
-      {
-        title: 'Your Own Full-Screen Background',
-        body: 'Click Background in the dock to upload your own photo as the desktop wallpaper with dim & blur controls — and click + to create your own custom windows.',
-        target: '[data-dock-win="win-wallpaper"]',
-      },
-      {
-        title: 'Cloud Save Everywhere',
-        body: 'Sign in at the top right to save your entire desk, custom folders, notes, tasks, and background photo to Supabase Cloud.',
-        target: '#accountBtn',
-      },
-    ],
   },
   fr: {
-    siteBrand: 'www.studywithme',
-    goodMorning: 'Bonjour',
-    goodAfternoon: 'Bon après-midi',
-    goodEvening: 'Bonsoir',
-    heroMotto: 'Concentration calme, progrès régulier — une session à la fois.',
-    focusSession: 'Focus',
-    tidyLayout: 'Aligner Grille',
-    snapGrid: 'Aimant Grille',
-    tourBtn: 'Guide',
-    settingsTitle: 'Paramètres du bureau',
-    themeLabel: 'Thème',
-    glowLabel: 'Effet Glow',
-    langLabel: 'Langue',
-    heroClockLabel: 'Horloge Bureau',
-    newWindowBtn: 'Ma Fenêtre',
-    navWallpaper: 'Fond d’écran',
-    navTasks: 'Tâches',
+    brandSubtitle: 'Maison d’Étude Cosy',
+    readyToFocus: 'Prêt à étudier',
+    navHome: 'Bureau',
+    navTasks: 'Tâches & Chrono',
     navNotes: 'Notes',
     navFlashcards: 'Flashcards',
     navCalendar: 'Calendrier',
-    navMusic: 'Musique',
-    connectSpotify: 'Connecter Spotify',
-    connectYoutube: 'Connecter YouTube',
-    savePlaylist: 'Sauvegarder',
+    navMusic: 'Salon Musique',
+    navPhotos: 'Coin Photos',
+    roomMood: 'Ambiance',
+    miniPlayer: 'Barre Audio',
+    focusSession: 'Session Focus',
+    musicPlayerTitle: 'Lecteur Musique d’Étude',
+    musicPlayerSub: 'Écoutez YouTube ou Spotify sans interrompre votre travail.',
     loadTrack: 'Charger',
-    today: 'Auj.',
-    all: 'Tout',
-    completed: 'Fait',
-    plannedTime: 'Prévu',
-    loggedTime: 'Chrono',
-    startFocus: 'Focus',
+    curatedStations: 'Playlists d’étude',
+    ambientMixerTitle: 'Ambiances Sonores',
+    ambientMixerSub: 'Mixez des sons apaisants générés localement hors ligne.',
+    muteAll: 'Tout couper',
+    ambientTip: 'Astuce : la musique continue pendant que vous utilisez Notes, Flashcards, Calendrier ou Tâches.',
+    openLounge: 'Ouvrir Salon',
+    pinToDesk: 'Épingler au Bureau',
+    setProfilePhoto: 'Photo de profil',
+    delete: 'Supprimer',
+    welcomeBack: 'Bienvenue à votre bureau',
+    goodMorning: 'Bonjour',
+    goodAfternoon: 'Bon après-midi',
+    goodEvening: 'Bonsoir',
+    deskQuote: 'De petites sessions régulières créent une grande maîtrise. Lancez votre musique et avancez sereinement.',
+    tasksToday: 'Tâches du jour',
+    plannedTime: 'Temps prévu',
+    cardsMastered: 'Cartes maîtrisées',
+    notesSaved: 'Notes enregistrées',
+    deskPhotoTitle: 'Votre Photo de Bureau',
+    changePhoto: 'Importer / Changer',
+    focusTimerTitle: 'Minuteur Pomodoro',
+    start: 'Démarrer',
+    pause: 'Pause',
+    reset: 'Réinitialiser',
+    upcomingTasks: 'Tâches planifiées',
+    viewAll: 'Tout voir',
+    recentNotes: 'Notes récentes',
+    quickMusic: 'Dans le Salon Musique',
+    upcomingEvents: 'À venir sur le Calendrier',
+    addTask: 'Nouvelle tâche horaire',
+    taskTitleLabel: 'Titre de la tâche',
+    taskTitlePh: 'ex. Réviser Chimie Organique Ch. 4',
+    dateLabel: 'Date',
+    startTimeLabel: 'Heure de début',
+    durationLabel: 'Durée (min)',
+    subjectLabel: 'Matière',
+    priorityLabel: 'Priorité',
     high: 'Haute',
     medium: 'Moyenne',
     low: 'Basse',
-    taskTitlePh: 'Que révises-tu ? (ex. Intégrales Maths)...',
-    startTimeLabel: 'Heure',
-    durationLabel: 'Min',
-    priorityLabel: 'Priorité',
+    addBtn: 'Ajouter la tâche',
+    all: 'Toutes',
+    today: 'Aujourd’hui',
+    completed: 'Terminées',
+    startFocus: 'Chrono',
+    running: 'En cours',
     newNote: 'Nouvelle note',
-    writeTab: 'Écrire',
-    previewTab: 'Aperçu',
-    pin: 'Épingler',
+    searchNotes: 'Rechercher une note...',
     exportMd: 'Exporter .md',
-    delete: 'Supprimer',
+    pin: 'Épingler',
+    pinned: 'Épinglée',
+    newDeck: 'Nouveau paquet',
+    addCard: 'Ajouter carte',
+    studyMode: 'Mode Révision',
+    manageCards: 'Gérer les cartes',
+    tapToFlip: 'Cliquez ou appuyez sur Espace pour retourner',
     question: 'Question',
     answer: 'Réponse',
-    tapToFlip: 'Cliquez ou appuyez sur Espace pour retourner',
-    again: 'Difficile',
-    good: 'Moyen',
+    again: 'À revoir',
+    good: 'Bien',
     easy: 'Facile',
     shuffle: 'Mélanger',
-    addCard: 'Nouvelle carte',
-    createFolder: 'Créer un dossier',
-    fcGroups: 'Groupes',
-    fcAll: 'Toutes',
-    fcCompletedToday: 'terminées aujourd’hui',
-    fcNewCardTitle: 'Ajouter une carte',
-    fcNewFolderTitle: 'Ajouter un nouveau dossier',
-    fcFolderNameLabel: 'Nom du dossier',
-    fcFolderNamePh: 'ex. Chapitre 2 — Fonctions / Python',
-    fcColorLabel: 'Couleur du dossier',
-    fcSubjectLabel: 'Sélectionnez la matière',
-    fcSelectSubjectPh: 'Sélectionnez la matière...',
-    fcFrontLabel: 'Recto — Question',
-    fcFrontPh: 'Que veux-tu retenir ?',
-    fcBackLabel: 'Verso — Réponse',
-    fcBackPh: 'La réponse que vous souhaitez retrouver',
-    fcHintPh: 'Indice facultatif...',
-    fcNewBadge: 'Nouveau',
-    fcHowTitle: 'Comment fonctionnent les flashcards ?',
-    fcHowSub: 'Trois étapes rapides. Nous gérons le calendrier, tu n’as plus qu’à réviser.',
-    fcHow1Title: 'Retourne la carte',
-    fcHow1Body: 'Essaie d’abord de retrouver la réponse, puis retourne la carte pour vérifier.',
-    fcHow2Title: 'Évalue-toi',
-    fcHow2Body: 'Sois honnête : la réponse est-elle venue facilement ?',
-    fcHow3Title: 'On programme la suite',
-    fcHow3Body: 'Les cartes difficiles reviennent plus vite, les faciles plus tard.',
-    fcSoon: 'Bientôt',
-    fcLater: 'Plus tard',
-    fcStartBtn: 'Commencer',
-    fcNoCards: 'Aucune carte à réviser pour l’instant.',
-    fcCreateBtn: 'Créer',
-    fcAddBtn: 'Ajouter',
-    eventTitlePh: 'Ajouter un examen ou une révision...',
+    prev: 'Préc.',
+    next: 'Suiv.',
+    addEvent: 'Planifier un événement',
+    eventTitlePh: 'ex. Examen de Mathématiques',
+    categoryLabel: 'Catégorie',
     exam: 'Examen',
     study: 'Révision',
     deadline: 'Échéance',
     personal: 'Personnel',
-    noEventsDay: 'Aucun événement prévu ce jour.',
-    wallpaperTitle: 'Fond d’écran',
-    uploadWallpaper: 'Importer votre photo de fond',
-    bgDimLabel: 'Assombrir',
-    bgBlurLabel: 'Flou',
-    bgClearBtn: 'Sans image',
-    yourNamePh: 'Votre prénom...',
+    saveEvent: 'Ajouter au calendrier',
+    noEventsDay: 'Aucun événement ou tâche pour cette journée.',
+    uploadPhotoTitle: 'Ajouter votre photo',
+    dropzoneText: 'Cliquez ou glissez une photo ici (JPG, PNG, WEBP)',
+    captionLabel: 'Légende',
+    captionPh: 'ex. Coucher de soleil à la bibliothèque',
+    frameStyleLabel: 'Style de cadre',
+    polaroidFrame: 'Polaroid Classique',
+    archFrame: 'Arche Douce',
+    profileSettings: 'Votre Profil d’Étude',
+    yourNameLabel: 'Votre prénom',
+    studyGoalLabel: 'Devise / objectif du jour',
+    saveProfile: 'Enregistrer',
+    photoWallTitle: 'Mur Photo Personnel & Vision Board',
     signIn: 'Connexion',
     signUp: 'Créer un compte',
     signOut: 'Déconnexion',
+    account: 'Compte',
     saved: 'Enregistré',
-    authSubtitle: 'Connectez-vous avec Supabase Cloud pour sauvegarder vos fenêtres, flashcards, notes, tâches, calendrier et fond d’écran partout.',
+    authSubtitle: 'Connectez-vous pour sauvegarder vos notes, flashcards, tâches, calendrier et photos.',
     emailOrUser: 'Adresse email',
     password: 'Mot de passe',
     confirmPassword: 'Confirmer le mot de passe',
@@ -308,220 +242,8 @@ export const I18N = {
     continueGuest: 'Continuer en invité',
     exportBackup: 'Télécharger sauvegarde (.json)',
     importBackup: 'Importer sauvegarde',
-    localSyncNote: 'Synchronisation Cloud Supabase active — votre espace est sauvegardé automatiquement sur tous vos appareils.',
+    localSyncNote: 'Synchronisation Cloud Supabase active — vos notes, tâches, flashcards, calendrier et photos sont synchronisés sur tous vos appareils.',
     syncNow: 'Synchroniser',
-    createWindowTitle: 'Créer votre propre fenêtre',
-    createWindowSub: 'Ajoutez un widget personnalisé et déplaçable sur votre bureau.',
-    winTitleLabel: 'Titre de la fenêtre',
-    winTitlePh: 'ex. Compte à rebours Bac, Fiches Python...',
-    winTypeLabel: 'Type de fenêtre',
-    typeNote: 'Note rapide',
-    typeChecklist: 'Checklist',
-    typeCountdown: 'Compte à rebours',
-    typeEmbed: 'Lien Web / Embed',
-    winColorLabel: 'Couleur',
-    winTargetDateLabel: 'Date cible',
-    winEmbedUrlLabel: 'URL Embed (YouTube, Spotify, etc.)',
-    createBtn: 'Créer',
-    cancel: 'Annuler',
-    next: 'Suivant',
-    back: 'Retour',
-    finish: 'Commencer',
-    resetLayoutToast: 'Fenêtres alignées sur la grille',
-    tourSteps: [
-      {
-        title: 'Bienvenue sur www.studywithme',
-        body: 'Votre bureau d’étude calme et lumineux. Ouvrez les outils souhaités depuis la barre du bas ou cliquez sur Aligner Grille pour tout ranger.',
-        target: '.desktop-topbar',
-      },
-      {
-        title: 'Déplacez, redimensionnez et alignez',
-        body: 'Glissez l’en-tête d’une fenêtre pour la placer sur la grille, redimensionnez par le coin bas-droit, ou cliquez sur ⤢ pour passer en plein écran.',
-        target: '.desktop-dock',
-      },
-      {
-        title: 'Studio Flashcards Bac Tunisie',
-        body: 'Créez des dossiers colorés pour Maths, Physique, SVT, Chimie, Français, Anglais, عربيّة, فلسفة, Espagnol et Informatique (Python).',
-        target: '[data-dock-win="win-flashcards"]',
-      },
-      {
-        title: 'Connectez Spotify et YouTube',
-        body: 'Ouvrez Musique pour connecter votre compte Spotify ou YouTube, sauvegarder vos playlists et mixer des sons apaisants hors-ligne.',
-        target: '[data-dock-win="win-music"]',
-      },
-      {
-        title: 'Votre photo en fond d’écran',
-        body: 'Cliquez sur Fond d’écran dans le dock pour importer votre propre photo avec réglage de flou et luminosité, ou créez vos propres fenêtres.',
-        target: '[data-dock-win="win-wallpaper"]',
-      },
-      {
-        title: 'Sauvegarde Cloud automatique',
-        body: 'Connectez-vous en haut à droite pour retrouver tout votre espace d’étude sur PC, tablette ou téléphone.',
-        target: '#accountBtn',
-      },
-    ],
-  },
-  ar: {
-    siteBrand: 'www.studywithme',
-    goodMorning: 'صباح الخير',
-    goodAfternoon: 'مساء الخير',
-    goodEvening: 'مساء النور',
-    heroMotto: 'تركيز هادئ وتقدّم مستمر — جلسة واحدة في كل مرة.',
-    focusSession: 'تركيز',
-    tidyLayout: 'محاذاة للشبكة',
-    snapGrid: 'تثبيت بالشبكة',
-    tourBtn: 'شرح',
-    settingsTitle: 'إعدادات المكتب',
-    themeLabel: 'المظهر',
-    glowLabel: 'التوهّج',
-    langLabel: 'اللغة',
-    heroClockLabel: 'ساعة الخلفية',
-    newWindowBtn: 'نافذتي',
-    navWallpaper: 'الخلفية',
-    navTasks: 'المهام',
-    navNotes: 'الملاحظات',
-    navFlashcards: 'البطاقات',
-    navCalendar: 'التقويم',
-    navMusic: 'الموسيقى',
-    connectSpotify: 'ربط سبوتيفاي',
-    connectYoutube: 'ربط يوتيوب',
-    savePlaylist: 'حفظ الرابط',
-    loadTrack: 'تشغيل',
-    today: 'اليوم',
-    all: 'الكل',
-    completed: 'مكتمل',
-    plannedTime: 'المخطط',
-    loggedTime: 'المنجز',
-    startFocus: 'تركيز',
-    high: 'عالية',
-    medium: 'متوسطة',
-    low: 'منخفضة',
-    taskTitlePh: 'ماذا ستدرس الآن؟ (مثال: تمارين رياضيات)...',
-    startTimeLabel: 'الوقت',
-    durationLabel: 'دقيقة',
-    priorityLabel: 'الأولوية',
-    newNote: 'ملاحظة جديدة',
-    writeTab: 'كتابة',
-    previewTab: 'معاينة',
-    pin: 'تثبيت',
-    exportMd: 'تصدير .md',
-    delete: 'حذف',
-    question: 'السؤال',
-    answer: 'الإجابة',
-    tapToFlip: 'انقر على البطاقة أو اضغط المسافة للقلب',
-    again: 'صعب',
-    good: 'متوسط',
-    easy: 'سهل',
-    shuffle: 'خلط',
-    addCard: 'بطاقة جديدة',
-    createFolder: 'إنشاء مجلد',
-    fcGroups: 'المجموعات',
-    fcAll: 'الكل',
-    fcCompletedToday: 'مكتملة اليوم',
-    fcNewCardTitle: 'إضافة بطاقة',
-    fcNewFolderTitle: 'إضافة مجلد جديد',
-    fcFolderNameLabel: 'اسم المجلد',
-    fcFolderNamePh: 'مثال: الفصل الثاني — الدوال / Python',
-    fcColorLabel: 'لون المجلد',
-    fcSubjectLabel: 'اختر المادة',
-    fcSelectSubjectPh: 'اختر المادة...',
-    fcFrontLabel: 'الوجه — السؤال',
-    fcFrontPh: 'ماذا تريد أن تتذكر؟',
-    fcBackLabel: 'الخلف — الإجابة',
-    fcBackPh: 'الإجابة التي تريد تذكرها',
-    fcHintPh: 'تلميح اختياري...',
-    fcNewBadge: 'جديد',
-    fcHowTitle: 'كيف تعمل بطاقات المراجعة؟',
-    fcHowSub: 'ثلاث خطوات بسيطة. نحن ننظم جدول المراجعة وأنت تركز فقط.',
-    fcHow1Title: 'اقلب البطاقة',
-    fcHow1Body: 'حاول تذكر الإجابة أولاً، ثم اقلب البطاقة للتحقق.',
-    fcHow2Title: 'قيّم نفسك',
-    fcHow2Body: 'كن صادقاً: هل تذكرت الإجابة بسهولة؟',
-    fcHow3Title: 'جدولة ذكية للمراجعة',
-    fcHow3Body: 'البطاقات الصعبة تعود أسرع، والسهلة تعود لاحقاً.',
-    fcSoon: 'قريباً',
-    fcLater: 'لاحقاً',
-    fcStartBtn: 'ابدأ المراجعة',
-    fcNoCards: 'لا توجد بطاقات في هذا المجلد بعد.',
-    fcCreateBtn: 'إنشاء',
-    fcAddBtn: 'إضافة',
-    eventTitlePh: 'أضف امتحاناً أو جلسة مراجعة...',
-    exam: 'امتحان',
-    study: 'مراجعة',
-    deadline: 'موعد نهائي',
-    personal: 'شخصي',
-    noEventsDay: 'لا توجد مواعيد لهذا اليوم.',
-    wallpaperTitle: 'خلفية الشاشة',
-    uploadWallpaper: 'رفع صورتك كخلفية للشاشة',
-    bgDimLabel: 'تعتيم الخلفية',
-    bgBlurLabel: 'الضبابية',
-    bgClearBtn: 'بدون صورة',
-    yourNamePh: 'اسمك...',
-    signIn: 'تسجيل الدخول',
-    signUp: 'إنشاء حساب',
-    signOut: 'تسجيل الخروج',
-    saved: 'تم الحفظ',
-    authSubtitle: 'سجّل دخولك عبر Supabase Cloud لحفظ نوافذك وبطاقاتك وملاحظاتك ومهامك وتقويمك وخلفية شاشتك على كل أجهزتك.',
-    emailOrUser: 'البريد الإلكتروني',
-    password: 'كلمة المرور',
-    confirmPassword: 'تأكيد كلمة المرور',
-    displayName: 'الاسم',
-    importGuestData: 'حفظ مكتبي الحالي داخل هذا الحساب السحابي',
-    continueGuest: 'المتابعة كضيف',
-    exportBackup: 'تنزيل نسخة احتياطية (.json)',
-    importBackup: 'استعادة نسخة احتياطية',
-    localSyncNote: 'المزامنة السحابية عبر Supabase مفعّلة — كل تعديل يُحفظ تلقائياً على جميع أجهزتك.',
-    syncNow: 'مزامنة الآن',
-    createWindowTitle: 'أنشئ نافذتك الخاصة',
-    createWindowSub: 'أضف نافذة مخصصة وقابلة للتحريك على مكتبك.',
-    winTitleLabel: 'عنوان النافذة',
-    winTitlePh: 'مثال: العد التنازلي للباكالوريا، ملخص بايثون...',
-    winTypeLabel: 'نوع النافذة',
-    typeNote: 'ملاحظة سريعة',
-    typeChecklist: 'قائمة مهام',
-    typeCountdown: 'عد تنازلي للامتحان',
-    typeEmbed: 'رابط ويب / تضمين',
-    winColorLabel: 'اللون',
-    winTargetDateLabel: 'التاريخ المستهدف',
-    winEmbedUrlLabel: 'رابط التضمين (يوتيوب، سبوتيفاي...)',
-    createBtn: 'إنشاء',
-    cancel: 'إلغاء',
-    next: 'التالي',
-    back: 'السابق',
-    finish: 'ابدأ الدراسة',
-    resetLayoutToast: 'تمت محاذاة النوافذ للشبكة',
-    tourSteps: [
-      {
-        title: 'مرحباً بك في www.studywithme',
-        body: 'مساحتك الاحترافية الهادئة للدراسة. افتح النوافذ التي تحتاجها من الشريط السفلي أو اضغط محاذاة للشبكة لترتيبها فوراً.',
-        target: '.desktop-topbar',
-      },
-      {
-        title: 'تحريك وتغيير حجم وتثبيت بالشبكة',
-        body: 'اسحب أي نافذة من شريطها العلوي لتحريكها بدقة على الشبكة، أو غيّر حجمها من الزاوية السفلية، أو اضغط ⤢ للتكبير الكامل.',
-        target: '.desktop-dock',
-      },
-      {
-        title: 'استوديو بطاقات الباكالوريا التونسية',
-        body: 'أنشئ مجلدات بألوانك لكل المواد: Maths وPhysique وSVT وChimie وFrançais وAnglais وعربيّة وفلسفة وEspagnol وInformatique (Python).',
-        target: '[data-dock-win="win-flashcards"]',
-      },
-      {
-        title: 'ربط سبوتيفاي ويوتيوب بسهولة',
-        body: 'افتح نافذة الموسيقى لربط حسابك في سبوتيفاي أو يوتيوب، وحفظ قوائمك المفضلة مع أصوات المطر والمدفأة الهادئة.',
-        target: '[data-dock-win="win-music"]',
-      },
-      {
-        title: 'صورتك كخلفية كاملة للشاشة',
-        body: 'افتح «الخلفية» من الشريط السفلي لرفع صورتك الخاصة وتعديل الضبابية والإضاءة، أو اضغط + لصنع نافذتك الخاصة.',
-        target: '[data-dock-win="win-wallpaper"]',
-      },
-      {
-        title: 'حفظ سحابي على جميع أجهزتك',
-        body: 'سجّل الدخول من الأعلى لحفظ مكتبك ومجلداتك وملاحظاتك ومهامك وخلفيتك على Supabase Cloud.',
-        target: '#accountBtn',
-      },
-    ],
   },
 };
 
@@ -529,34 +251,34 @@ export const MUSIC_PRESETS = {
   youtube: [
     {
       id: 'yt-lofi',
-      title: 'Lofi Girl — Study Beats',
+      title: 'Lofi Girl — Beats to Relax/Study',
       embedUrl: 'https://www.youtube.com/embed/jfKfPfyJRdk?rel=0',
     },
     {
       id: 'yt-piano',
-      title: 'Ghibli Piano Focus',
+      title: 'Studio Ghibli Piano Study',
       embedUrl: 'https://www.youtube.com/embed/HGl75kurxok?rel=0',
     },
     {
       id: 'yt-jazz',
-      title: 'Midnight Café Jazz',
+      title: 'Cozy Rainy Café Jazz',
       embedUrl: 'https://www.youtube.com/embed/DSGyEsJ17cI?rel=0',
     },
     {
       id: 'yt-classical',
-      title: 'Classical Study',
+      title: 'Dark Academia Classical',
       embedUrl: 'https://www.youtube.com/embed/4Tr0otuiQuU?rel=0',
     },
   ],
   spotify: [
     {
       id: 'sp-lofi',
-      title: 'Lofi Beats',
+      title: 'Lofi Beats — Deep Study',
       embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DWWQRwui0ExPn?utm_source=generator',
     },
     {
       id: 'sp-focus',
-      title: 'Deep Focus',
+      title: 'Deep Focus Instrumental',
       embedUrl: 'https://open.spotify.com/embed/playlist/37i9dQZF1DWZeKCadgRdKQ?utm_source=generator',
     },
     {
@@ -572,32 +294,21 @@ export const MUSIC_PRESETS = {
   ],
 };
 
-function makeScenicSvg(c1, c2, c3, glow, stars = false) {
-  const starDots = stars
-    ? `<circle cx="190" cy="110" r="1.6" fill="#fff" opacity="0.65"/>
-       <circle cx="340" cy="180" r="1.2" fill="#fff" opacity="0.5"/>
-       <circle cx="520" cy="95" r="1.8" fill="#fff" opacity="0.7"/>
-       <circle cx="760" cy="140" r="1.3" fill="#fff" opacity="0.55"/>
-       <circle cx="1010" cy="105" r="1.7" fill="#fff" opacity="0.65"/>
-       <circle cx="1140" cy="210" r="1.2" fill="#fff" opacity="0.45"/>`
-    : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900">
+function makeArtSvgDataUrl(palette, label) {
+  const [c1, c2, c3, sun] = palette;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540">
     <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="${c1}"/>
-        <stop offset="55%" stop-color="${c2}"/>
-        <stop offset="100%" stop-color="${c3}"/>
+        <stop offset="100%" stop-color="${c2}"/>
       </linearGradient>
-      <radialGradient id="halo" cx="72%" cy="28%" r="44%">
-        <stop offset="0%" stop-color="${glow}" stop-opacity="0.55"/>
-        <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
-      </radialGradient>
     </defs>
-    <rect width="1440" height="900" fill="url(#bg)"/>
-    <rect width="1440" height="900" fill="url(#halo)"/>
-    ${starDots}
-    <path d="M0 640 Q320 510 690 590 T1440 540 L1440 900 L0 900 Z" fill="#040914" opacity="0.45"/>
-    <path d="M0 730 Q410 640 850 710 T1440 680 L1440 900 L0 900 Z" fill="#040914" opacity="0.7"/>
+    <rect width="800" height="540" fill="url(#sky)"/>
+    <circle cx="585" cy="155" r="72" fill="${sun}" opacity="0.88"/>
+    <path d="M0 370 Q180 265 370 330 T800 300 L800 540 L0 540 Z" fill="${c3}" opacity="0.72"/>
+    <path d="M0 420 Q230 350 470 400 T800 385 L800 540 L0 540 Z" fill="${c3}"/>
+    <rect x="64" y="446" width="240" height="44" rx="22" fill="rgba(255,255,255,0.18)"/>
+    <text x="184" y="474" text-anchor="middle" font-family="Georgia,serif" font-size="20" fill="#fff">${label}</text>
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -619,180 +330,160 @@ export function addDaysISO(offsetDays) {
   return `${y}-${m}-${day}`;
 }
 
-export function getSubjectColor(subjectName) {
-  const found = BAC_SUBJECTS.find((s) => s.label === subjectName || s.id === subjectName);
-  return found?.color || '#3b9eff';
-}
-
 export function createDefaultState() {
   const today = getTodayISO();
   const tomorrow = addDaysISO(1);
   const inThreeDays = addDaysISO(3);
 
   return {
-    theme: 'sapphire',
-    glow: 'radiant',
-    lang: 'fr',
-    showHeroClock: true,
-    tourSeen: false,
-    snapToGrid: true,
+    theme: 'library',
+    lang: 'en',
     profile: {
-      name: 'Khalil',
-      motto: 'Bac Tunisie · Focus & Excellence',
-      wallpaperPhotoId: 'starter-sapphire',
-      wallpaperDim: 0.38,
-      wallpaperBlur: 3,
+      name: 'My Study Home',
+      motto: 'Steady focus, warm tea, calm mind.',
+      avatarPhotoId: 'starter-1',
+      deskPhotoId: 'starter-1',
     },
-    windowLayout: null,
-    customWindows: [],
     music: {
       source: 'youtube',
       title: MUSIC_PRESETS.youtube[0].title,
       embedUrl: MUSIC_PRESETS.youtube[0].embedUrl,
-      savedTracks: [],
-      spotifyConnected: false,
-      youtubeConnected: false,
+      showMiniBar: false,
     },
     tasks: [
       {
         id: 't1',
-        title: 'Série Intégrales & Nombres Complexes',
+        title: 'Summarize Chapter 4 Lecture Notes',
         date: today,
         startTime: '09:30',
         durationMin: 45,
-        subject: 'Maths',
+        subject: 'Biology',
         priority: 'high',
         completed: false,
         elapsedSec: 0,
       },
       {
         id: 't2',
-        title: 'Révision Dipôle RC / RL & Oscillations',
+        title: 'Review 15 French & Science Flashcards',
         date: today,
         startTime: '11:00',
-        durationMin: 40,
-        subject: 'Physique',
-        priority: 'high',
+        durationMin: 25,
+        subject: 'Revision',
+        priority: 'medium',
         completed: false,
         elapsedSec: 0,
       },
       {
         id: 't3',
-        title: 'Exercices Récursivité & Fichiers',
+        title: 'Practice Calculus Integration Problems',
         date: today,
         startTime: '15:00',
-        durationMin: 35,
-        subject: 'Informatique (Python)',
-        priority: 'medium',
+        durationMin: 50,
+        subject: 'Mathematics',
+        priority: 'high',
         completed: false,
         elapsedSec: 0,
       },
       {
         id: 't4',
-        title: 'Synthèse Génétique Humaine',
+        title: 'Organize Weekly Study Plan',
         date: today,
-        startTime: '17:30',
-        durationMin: 30,
-        subject: 'SVT',
-        priority: 'medium',
-        completed: false,
-        elapsedSec: 0,
+        startTime: '18:00',
+        durationMin: 20,
+        subject: 'Planning',
+        priority: 'low',
+        completed: true,
+        elapsedSec: 1200,
       },
     ],
     notes: [
       {
         id: 'n1',
-        title: 'Python — Algorithmes de tri & récursivité',
-        tag: 'Informatique (Python)',
+        title: 'Cellular Respiration — Key Takeaways',
+        tag: 'Biology',
         pinned: true,
         updatedAt: Date.now() - 3600000,
         content:
-`# Algorithmes clés (Bac Info)
+`# Cellular Respiration Overview
 
-## Factorielle récursive
-\`def fact(n): return 1 if n <= 1 else n * fact(n - 1)\`
+Cellular respiration converts glucose and oxygen into usable energy (ATP).
 
-## Points à vérifier à l'examen
-- Toujours définir la **condition d'arrêt**
-- Vérifier les types (\`int\`, \`str\`, \`list\`) et les fichiers texte
-- Tester les cas limites (\`n = 0\`, liste vide)
+## Three Main Stages
+- **Glycolysis** (Cytoplasm): Splits glucose into 2 pyruvate molecules. Net gain: 2 ATP + 2 NADH.
+- **Citric Acid (Krebs) Cycle** (Mitochondrial matrix): Oxidizes acetyl-CoA, releasing CO2 and generating NADH & FADH2.
+- **Oxidative Phosphorylation** (Inner membrane): Electron transport chain + chemiosmosis produces ~28-32 ATP.
 
-> Astuce : écrire la trace d'exécution au brouillon avant de coder !`,
+> Remember: Oxygen acts as the final electron acceptor at the end of the electron transport chain!
+
+### Quick Checklist
+- [x] Draw glycolysis diagram
+- [ ] Memorize ATP yields per stage`,
       },
       {
         id: 'n2',
-        title: 'Formules Essentielles — Dipôle RC & RLC',
-        tag: 'Physique',
+        title: 'Essay Outline — Modern Architecture',
+        tag: 'History',
         pinned: false,
         updatedAt: Date.now() - 86400000,
         content:
-`# Circuit RC & RLC
+`# Form Follows Function
 
-- Constante de temps : **τ = R · C**
-- Énergie emmagasinée dans un condensateur : **Ec = ½ · C · u_c²**
-- Période propre : **T₀ = 2π √(L · C)**
+1. Industrial Revolution & new materials (steel, reinforced concrete, plate glass)
+2. Bauhaus movement and minimalist living spaces
+3. Contemporary sustainable design & biophilic interiors
 
-- [x] Revoir les courbes de charge/décharge
-- [ ] Faire le sujet Bac 2024 session principale`,
+## References to cite
+- Le Corbusier, *Towards a New Architecture*
+- Walter Gropius, Bauhaus Manifesto (1919)`,
       },
     ],
     decks: [
       {
         id: 'd1',
-        name: 'Génétique & Neurophysiologie',
-        subject: 'SVT',
-        color: '#2dd4bf',
+        name: 'Biology & Neuroscience',
+        subject: 'Science',
         cards: [
           {
             id: 'c1',
-            front: 'Quel est le rôle principal de la synapse excitatrice ?',
-            back: 'Elle génère un PPSE (dépolarisation locale) grâce à la libération d’un neurotransmetteur excitateur comme l’acétylcholine.',
-            hint: 'PPSE vs PPSI',
-            mastery: 'new',
+            front: 'What is the powerhouse organelle responsible for aerobic ATP synthesis?',
+            back: 'Mitochondria — specifically via oxidative phosphorylation across the inner mitochondrial membrane.',
+            hint: 'Has its own circular DNA',
+            mastery: 'good',
           },
           {
             id: 'c2',
-            front: 'Comment reconnaître une maladie récessive liée au chromosome X ?',
-            back: 'Elle touche majoritairement les garçons ; un père sain ne transmet jamais l’allèle muté à ses fils, mais une mère conductrice peut le transmettre.',
-            hint: 'Arbre généalogique',
+            front: 'What is the difference between active recall and passive re-reading?',
+            back: 'Active recall forces your brain to retrieve information from memory, strengthening synaptic pathways far more effectively than re-reading.',
+            hint: 'Flashcards use this principle',
             mastery: 'easy',
+          },
+          {
+            id: 'c3',
+            front: 'Which neurotransmitter is primarily linked with reward prediction and motivation?',
+            back: 'Dopamine, synthesized in regions such as the substantia nigra and ventral tegmental area (VTA).',
+            hint: 'Starts with D',
+            mastery: 'new',
           },
         ],
       },
       {
         id: 'd2',
-        name: 'Fonctions & Intégrales',
-        subject: 'Maths',
-        color: '#3b9eff',
+        name: 'Vocabulaire Français ↔ English',
+        subject: 'Languages',
         cards: [
-          {
-            id: 'c3',
-            front: 'Quelle est la primitive de u\'(x) / u(x) sur un intervalle où u(x) ≠ 0 ?',
-            back: 'ln(|u(x)|) + C',
-            hint: 'Logarithme népérien',
-            mastery: 'new',
-          },
           {
             id: 'c4',
-            front: 'Formule d’intégration par parties (IPP) ?',
-            back: '∫ u(x)·v\'(x) dx = [u(x)·v(x)] − ∫ u\'(x)·v(x) dx',
-            hint: 'u·v moins intégrale de u\'·v',
-            mastery: 'good',
+            front: 'L’échéance (f.)',
+            back: 'Deadline / due date (e.g., "respecter une échéance").',
+            hint: 'Calendar & tasks word',
+            mastery: 'new',
           },
-        ],
-      },
-      {
-        id: 'd3',
-        name: 'مفاهيم أساسية — الإنية والغيرية',
-        subject: 'فلسفة',
-        color: '#8b5cf6',
-        cards: [
           {
             id: 'c5',
-            front: 'كيف يعرّف ديكارت الإنية في الكوجيتو؟',
-            back: 'جوهر مفكّر واعٍ بذاته («أنا أفكّر إذن أنا موجود») مستقل عن الجسد والحواس.',
-            hint: 'الكوجيتو الديكارتي',
-            mastery: 'new',
+            front: 'Approfondir',
+            back: 'To deepen / to study in greater depth.',
+            hint: 'Root: profond (deep)',
+            mastery: 'good',
           },
         ],
       },
@@ -800,27 +491,27 @@ export function createDefaultState() {
     events: [
       {
         id: 'e1',
-        title: 'Devoir de Synthèse Maths',
+        title: 'Biology Seminar & Lab',
         date: today,
-        time: '10:00',
-        category: 'exam',
-        notes: 'Nombres complexes & Probabilités',
+        time: '14:00',
+        category: 'study',
+        notes: 'Bring chapter 4 summary and lab notebook.',
       },
       {
         id: 'e2',
-        title: 'Révision Chimie Organique',
+        title: 'Essay Draft Deadline',
         date: tomorrow,
-        time: '16:00',
-        category: 'study',
-        notes: 'Estérification & Hydrolyse',
+        time: '17:00',
+        category: 'deadline',
+        notes: 'Upload final PDF before 5 PM.',
       },
       {
         id: 'e3',
-        title: 'TP Informatique (Python)',
+        title: 'Calculus Midterm Exam',
         date: inThreeDays,
-        time: '14:00',
-        category: 'deadline',
-        notes: 'Projet algorithmes & fichiers',
+        time: '10:00',
+        category: 'exam',
+        notes: 'Room B-204 · Integrals & series.',
       },
     ],
   };
@@ -833,11 +524,9 @@ function stateKeyFor(ownerId) {
 export function loadState(ownerId = 'guest') {
   try {
     let raw = localStorage.getItem(stateKeyFor(ownerId));
-    if (!raw) {
-      for (const k of LEGACY_KEYS) {
-        raw = localStorage.getItem(`${k}::${ownerId || 'guest'}`) || (ownerId === 'guest' ? localStorage.getItem(k) : null);
-        if (raw) break;
-      }
+    // Seamless migration from legacy single-user key for guest
+    if (!raw && ownerId === 'guest') {
+      raw = localStorage.getItem(STATE_KEY);
     }
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
@@ -847,7 +536,6 @@ export function loadState(ownerId = 'guest') {
       ...parsed,
       profile: { ...defaults.profile, ...(parsed.profile || {}) },
       music: { ...defaults.music, ...(parsed.music || {}) },
-      customWindows: Array.isArray(parsed.customWindows) ? parsed.customWindows : [],
     };
   } catch {
     return createDefaultState();
@@ -860,6 +548,127 @@ export function saveState(state, ownerId = 'guest') {
   } catch (err) {
     console.warn('Could not save state to localStorage', err);
   }
+}
+
+/* ---------------- Account Authentication (Salted SHA-256) ---------------- */
+
+function loadAccounts() {
+  try {
+    return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveAccounts(accounts) {
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+async function hashPassword(password, salt) {
+  const input = `${salt}::${password}`;
+  if (window.crypto?.subtle) {
+    const buf = new TextEncoder().encode(input);
+    const digest = await window.crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  // Fallback hash if SubtleCrypto unavailable in non-secure context
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function generateSalt() {
+  if (window.crypto?.getRandomValues) {
+    const arr = new Uint8Array(12);
+    window.crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+export function getActiveSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const { userId } = JSON.parse(raw);
+    const accounts = loadAccounts();
+    return accounts.find((a) => a.id === userId) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveSession(userId, remember = true) {
+  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+  if (!userId) return;
+  const payload = JSON.stringify({ userId, signedInAt: Date.now() });
+  if (remember) localStorage.setItem(SESSION_KEY, payload);
+  else sessionStorage.setItem(SESSION_KEY, payload);
+}
+
+export async function registerAccount({ name, identifier, password, importState = null, importPhotos = [] }) {
+  const cleanId = String(identifier || '').trim().toLowerCase();
+  const cleanName = String(name || '').trim();
+  if (!cleanName) throw new Error('Please enter your name.');
+  if (cleanId.length < 3) throw new Error('Email or username must be at least 3 characters.');
+  if (String(password || '').length < 6) throw new Error('Password must be at least 6 characters.');
+
+  const accounts = loadAccounts();
+  if (accounts.some((a) => a.identifier === cleanId)) {
+    throw new Error('An account with this email/username already exists.');
+  }
+
+  const salt = generateSalt();
+  const passwordHash = await hashPassword(password, salt);
+  const account = {
+    id: `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    identifier: cleanId,
+    salt,
+    passwordHash,
+    createdAt: Date.now(),
+  };
+
+  accounts.push(account);
+  saveAccounts(accounts);
+
+  const initialState = importState ? JSON.parse(JSON.stringify(importState)) : createDefaultState();
+  initialState.profile = { ...initialState.profile, name: cleanName };
+  saveState(initialState, account.id);
+
+  if (importPhotos && importPhotos.length > 0) {
+    for (const p of importPhotos) {
+      await savePhotoRecord({ ...p, id: `${account.id}-${p.id}`, ownerId: account.id });
+    }
+  }
+
+  setActiveSession(account.id, true);
+  return account;
+}
+
+export async function loginAccount({ identifier, password, remember = true }) {
+  const cleanId = String(identifier || '').trim().toLowerCase();
+  const accounts = loadAccounts();
+  const account = accounts.find((a) => a.identifier === cleanId);
+  if (!account) {
+    throw new Error('No account found with that email or username.');
+  }
+  const hash = await hashPassword(password, account.salt);
+  if (hash !== account.passwordHash) {
+    throw new Error('Incorrect password. Please try again.');
+  }
+  setActiveSession(account.id, remember);
+  return account;
+}
+
+export function logoutAccount() {
+  setActiveSession(null);
 }
 
 /* ---------------- IndexedDB Photo Store ---------------- */
@@ -878,40 +687,32 @@ function openPhotoDB() {
   });
 }
 
-export function defaultPhotos(ownerId = 'guest') {
+function defaultPhotos(ownerId = 'guest') {
   const prefix = ownerId === 'guest' ? 'starter' : `${ownerId}-starter`;
   return [
     {
-      id: `${prefix}-sapphire`,
+      id: `${prefix}-1`,
       ownerId,
-      caption: 'Midnight Sapphire',
+      caption: 'Golden Hour Study Desk',
       date: getTodayISO(),
       style: 'polaroid',
-      dataUrl: makeScenicSvg('#061124', '#0e2448', '#091529', '#3b9eff', true),
+      dataUrl: makeArtSvgDataUrl(['#e6b89c', '#f5e1ce', '#6c4f3d', '#fff3d1'], 'Warm Library'),
     },
     {
-      id: `${prefix}-aurora`,
+      id: `${prefix}-2`,
       ownerId,
-      caption: 'Emerald Aurora',
+      caption: 'Quiet Mountain Morning',
       date: getTodayISO(),
-      style: 'polaroid',
-      dataUrl: makeScenicSvg('#051b1b', '#0d3632', '#061318', '#2dd4bf', true),
+      style: 'arch',
+      dataUrl: makeArtSvgDataUrl(['#a8c8b5', '#e4efe7', '#355c47', '#f7f3cf'], 'Calm Focus'),
     },
     {
-      id: `${prefix}-sunset`,
+      id: `${prefix}-3`,
       ownerId,
-      caption: 'Velvet Dusk',
+      caption: 'Midnight Lo-Fi Horizon',
       date: getTodayISO(),
       style: 'polaroid',
-      dataUrl: makeScenicSvg('#1c0d1b', '#3a1a35', '#120b18', '#f472b6', true),
-    },
-    {
-      id: `${prefix}-atelier`,
-      ownerId,
-      caption: 'Warm Library',
-      date: getTodayISO(),
-      style: 'polaroid',
-      dataUrl: makeScenicSvg('#261710', '#4a2c1d', '#170f0b', '#f59e0b', false),
+      dataUrl: makeArtSvgDataUrl(['#232c4b', '#524b75', '#171c2e', '#f2b872'], 'Late Night Study'),
     },
   ];
 }
@@ -974,6 +775,7 @@ export function parseMusicUrl(rawInput) {
   const urlStr = (rawInput || '').trim();
   if (!urlStr) return null;
 
+  // Spotify
   if (urlStr.includes('spotify.com')) {
     const match = urlStr.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|playlist|album|episode|show)\/([A-Za-z0-9]+)/i);
     if (match) {
@@ -987,6 +789,7 @@ export function parseMusicUrl(rawInput) {
     return null;
   }
 
+  // YouTube playlist or video
   try {
     const url = new URL(urlStr.startsWith('http') ? urlStr : `https://${urlStr}`);
     const listId = url.searchParams.get('list');
@@ -1006,22 +809,23 @@ export function parseMusicUrl(rawInput) {
       const listPart = listId ? `&list=${encodeURIComponent(listId)}` : '';
       return {
         source: 'youtube',
-        title: 'YouTube Stream',
+        title: 'Custom YouTube Stream',
         embedUrl: `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?rel=0${listPart}`,
       };
     }
     if (listId) {
       return {
         source: 'youtube',
-        title: 'YouTube Playlist',
+        title: 'Custom YouTube Playlist',
         embedUrl: `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(listId)}`,
       };
     }
   } catch {
+    // Allow raw 11-char YouTube video ID
     if (/^[A-Za-z0-9_-]{11}$/.test(urlStr)) {
       return {
         source: 'youtube',
-        title: 'YouTube Video',
+        title: 'Custom YouTube Video',
         embedUrl: `https://www.youtube.com/embed/${urlStr}?rel=0`,
       };
     }
