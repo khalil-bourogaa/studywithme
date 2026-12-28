@@ -52,7 +52,8 @@
 
       <!-- Right Utilities -->
       <div class="topbar-utilities">
-        <button class="pill-btn" id="tidyLayoutBtn" type="button" title="Arrange windows neatly">⊞ <span data-i18n="tidyLayout">Arrange</span></button>
+        <button class="pill-btn" id="tidyLayoutBtn" type="button" title="Align all windows to grid">⊞ <span data-i18n="tidyLayout">Align Grid</span></button>
+        <button class="pill-btn glow-toggle-btn active" id="snapGridBtn" type="button" title="Snap windows to grid while moving">🧲 <span data-i18n="snapGrid">Snap Grid</span></button>
         <button class="pill-btn" id="openTourBtn" type="button" title="Step-by-step tutorial">? <span data-i18n="tourBtn">Guide</span></button>
         <div class="theme-swatches" role="group" aria-label="Room Theme">
           <button class="theme-swatch" data-theme-set="library" title="Warm Library" type="button"></button>
@@ -116,6 +117,15 @@
           </div>
         </div>
         <div class="win-body music-widget-body">
+          <div class="music-connect-bar">
+            <button class="connect-chip spotify" id="connectSpotifyBtn" type="button">
+              <span class="dot-ind"></span><span data-i18n="connectSpotify">Connect Spotify</span>
+            </button>
+            <button class="connect-chip youtube" id="connectYoutubeBtn" type="button">
+              <span class="dot-ind"></span><span data-i18n="connectYoutube">Connect YouTube</span>
+            </button>
+            <button class="btn secondary xs" id="saveMusicTrackBtn" type="button" title="Save current link to your account">★ <span data-i18n="savePlaylist">Save</span></button>
+          </div>
           <form class="inline-form" id="musicUrlForm">
             <input type="text" id="musicUrlInput" placeholder="Paste YouTube or Spotify URL..." autocomplete="off" />
             <button class="btn primary sm" type="submit" data-i18n="loadTrack">Load</button>
@@ -150,17 +160,17 @@
           <div class="win-title-wrap">
             <span class="win-icon">🃏</span>
             <h2 data-i18n="navFlashcards">Flashcards</h2>
+            <span class="badge-pill" id="fcTodayBadge">0/0</span>
           </div>
           <div class="win-controls">
-            <div class="segmented compact" id="fcModeSeg">
-              <button class="seg-btn active" type="button" data-fcmode="study" data-i18n="studyMode">Study</button>
-              <button class="seg-btn" type="button" data-fcmode="manage" data-i18n="manageCards">Edit</button>
-            </div>
+            <button class="btn secondary xs" id="openNewCardModalBtn" type="button">+ <span data-i18n="addCard">New Card</span></button>
+            <button class="btn rose xs" id="openNewFolderModalBtn" type="button">+ <span data-i18n="createFolder">Folder</span></button>
+            <button class="win-btn" id="openFcHowModalBtn" type="button" title="How flashcards work">?</button>
             <button class="win-btn" data-win-min="win-flashcards" type="button" title="Minimize">−</button>
             <button class="win-btn" data-win-max="win-flashcards" type="button" title="Maximize / Restore">⤢</button>
           </div>
         </div>
-        <div class="win-body" id="flashcardsWidgetBody"></div>
+        <div class="win-body fc-studio-body" id="flashcardsWidgetBody"></div>
         <div class="win-resize-handle" data-resize-handle="win-flashcards"></div>
       </section>
 
@@ -230,6 +240,139 @@
         <span>✨</span><small data-i18n="newWindowBtn">+ My Window</small>
       </button>
     </nav>
+  </div>
+
+  <!-- FLASHCARD MODAL 1: CREATE NEW FOLDER (Color + Subject like screenshot) -->
+  <div class="modal-backdrop" id="fcFolderModal" hidden>
+    <div class="fc-modal-card">
+      <div class="fc-modal-head">
+        <div class="fc-modal-title-row">
+          <span class="fc-folder-icon">📁</span>
+          <h3 data-i18n="fcNewFolderTitle">Add a New Folder</h3>
+        </div>
+        <button class="win-btn" id="fcFolderCloseBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="fc-cards-graphic" aria-hidden="true">
+        <span class="fc-g-card c1"></span>
+        <span class="fc-g-card c2"></span>
+        <span class="fc-g-card c3"></span>
+      </div>
+      <form class="auth-form" id="fcFolderForm">
+        <div>
+          <label class="auth-label" data-i18n="fcFolderNameLabel">Folder Name</label>
+          <input type="text" name="name" data-i18n-ph="fcFolderNamePh" placeholder="e.g. Chapter 1 — Genetics" required />
+        </div>
+        <div>
+          <label class="auth-label" data-i18n="fcColorLabel">Choose Color</label>
+          <div class="folder-color-row" id="fcFolderColors"></div>
+        </div>
+        <div>
+          <label class="auth-label" data-i18n="fcSubjectLabel">Select Subject</label>
+          <select name="subject" id="fcSubjectSelect" required></select>
+        </div>
+        <div class="fc-modal-footer">
+          <button class="btn ghost sm" type="button" id="fcFolderCancelBtn" data-i18n="cancel">Cancel</button>
+          <button class="btn sky sm" type="submit" data-i18n="fcCreateBtn">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FLASHCARD MODAL 2: ADD A CARD (Recto - Question / Verso - Réponse) -->
+  <div class="modal-backdrop" id="fcCardModal" hidden>
+    <div class="fc-modal-card">
+      <div class="fc-modal-head">
+        <div class="fc-modal-title-row">
+          <span class="fc-folder-icon">🗂️</span>
+          <h3 data-i18n="fcNewCardTitle">Add a Card</h3>
+        </div>
+        <button class="win-btn" id="fcCardCloseBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="fc-cards-graphic" aria-hidden="true">
+        <span class="fc-g-card c1"></span>
+        <span class="fc-g-card c2"></span>
+        <span class="fc-g-card c3"></span>
+      </div>
+      <form class="auth-form" id="fcCardForm">
+        <div>
+          <label class="auth-label" data-i18n="fcGroups">Folder</label>
+          <select name="deckId" id="fcCardDeckSelect" required></select>
+        </div>
+        <div>
+          <label class="auth-label" data-i18n="fcFrontLabel">Front - Question</label>
+          <textarea name="front" rows="3" data-i18n-ph="fcFrontPh" placeholder="What do you want to remember?" required></textarea>
+        </div>
+        <div>
+          <label class="auth-label" data-i18n="fcBackLabel">Back - Answer</label>
+          <textarea name="back" rows="3" data-i18n-ph="fcBackPh" placeholder="The answer you want to recall" required></textarea>
+        </div>
+        <div>
+          <input type="text" name="hint" data-i18n-ph="fcHintPh" placeholder="Optional memory hint..." />
+        </div>
+        <div class="fc-modal-footer">
+          <button class="btn ghost sm" type="button" id="fcCardCancelBtn" data-i18n="cancel">Cancel</button>
+          <button class="btn sky sm" type="submit" data-i18n="fcAddBtn">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FLASHCARD MODAL 3: HOW FLASHCARDS WORK (3-step guide like screenshot) -->
+  <div class="modal-backdrop" id="fcHowModal" hidden>
+    <div class="fc-how-card">
+      <button class="lightbox-close" id="fcHowCloseBtn" type="button" aria-label="Close">✕</button>
+      <div class="fc-how-head">
+        <h3 data-i18n="fcHowTitle">How do flashcards work?</h3>
+        <p class="muted" data-i18n="fcHowSub">Three quick steps. We manage the schedule, you just review.</p>
+      </div>
+      <div class="fc-how-steps">
+        <div class="fc-how-step">
+          <span class="fc-step-num">1</span>
+          <div class="fc-step-visual">
+            <span class="fc-vis-pill">✓ <span data-i18n="answer">Answer</span></span>
+          </div>
+          <div>
+            <strong data-i18n="fcHow1Title">Flip the card</strong>
+            <p class="muted" data-i18n="fcHow1Body">Try to recall the answer first, then flip the card to verify.</p>
+          </div>
+        </div>
+        <div class="fc-how-step">
+          <span class="fc-step-num">2</span>
+          <div class="fc-step-visual">
+            <span class="rate-pill easy">🔥 <span data-i18n="easy">Easy</span></span>
+            <span class="rate-pill medium">🔥 <span data-i18n="good">Medium</span></span>
+            <span class="rate-pill hard">🔥 <span data-i18n="again">Hard</span></span>
+          </div>
+          <div>
+            <strong data-i18n="fcHow2Title">Rate yourself</strong>
+            <p class="muted" data-i18n="fcHow2Body">Be honest: did the answer come easily?</p>
+          </div>
+        </div>
+        <div class="fc-how-step">
+          <span class="fc-step-num">3</span>
+          <div class="fc-step-visual">
+            <div class="fc-timeline">
+              <div class="fc-tl-line">
+                <span class="tl-dot hard"></span>
+                <span class="tl-dot medium"></span>
+                <span class="tl-dot easy"></span>
+              </div>
+              <div class="fc-tl-labels">
+                <span data-i18n="fcSoon">Soon</span>
+                <span data-i18n="fcLater">Later</span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <strong data-i18n="fcHow3Title">We schedule the next review</strong>
+            <p class="muted" data-i18n="fcHow3Body">Hard cards come back sooner, easy ones come back later.</p>
+          </div>
+        </div>
+      </div>
+      <div style="text-align:center;">
+        <button class="btn sky fc-start-pill" id="fcHowStartBtn" type="button"><span data-i18n="fcStartBtn">Start</span> →</button>
+      </div>
+    </div>
   </div>
 
   <!-- CREATE YOUR OWN WINDOW MODAL -->
