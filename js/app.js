@@ -8,6 +8,8 @@
 import {
   I18N,
   MUSIC_PRESETS,
+  FLASHCARD_SUBJECTS,
+  FOLDER_COLORS,
   createDefaultState,
   loadState,
   saveState,
@@ -47,11 +49,12 @@ let photos = [];
 let cloudSaveTimer = null;
 
 // Window stacking & local states
+const GRID_STEP = 24;
 let topZIndex = 20;
 let taskFilter = 'today';
 let activeNoteId = state.notes[0]?.id || null;
-let activeDeckId = state.decks[0]?.id || null;
-let flashcardMode = 'study';
+let activeDeckId = 'all'; // 'all' or a specific folder deck id
+let selectedFolderColor = FOLDER_COLORS[0].hex;
 let cardIndex = 0;
 let cardFlipped = false;
 let showHint = false;
@@ -447,32 +450,76 @@ function toggleDockWindow(winId) {
   persist();
 }
 
+function snapVal(v) {
+  if (state.snapToGrid === false) return Math.round(v);
+  return Math.round(v / GRID_STEP) * GRID_STEP;
+}
+
+function applySnapGridMode() {
+  const on = state.snapToGrid !== false;
+  document.body.classList.toggle('snap-grid-on', on);
+  const btn = document.getElementById('snapGridBtn');
+  if (btn) btn.classList.toggle('active', on);
+}
+
 function tidyAllWindows() {
+  const { width: W, height: H } = getCanvasRect();
+  const gap = 12;
+
+  // Gather all visible (non-minimized) windows, keeping main 5 open by default
   const defaults = computeDefaultLayout();
   for (const id of BUILTIN_WIN_IDS) {
-    const wasMin = state.windowLayout?.[id]?.min;
-    state.windowLayout[id] = {
-      ...defaults[id],
-      min: id === 'win-wallpaper' ? (wasMin ?? true) : false,
-      max: false,
-    };
-    applyWindowRect(id);
+    if (!state.windowLayout[id]) state.windowLayout[id] = defaults[id];
+    state.windowLayout[id].max = false;
+    if (id !== 'win-wallpaper') state.windowLayout[id].min = false;
   }
-  // Cascade any custom windows neatly
-  const { width: W, height: H } = getCanvasRect();
-  (state.customWindows || []).forEach((cw, idx) => {
-    const id = cw.id;
-    state.windowLayout[id] = {
-      x: Math.min(W - 340, 40 + idx * 34),
-      y: Math.min(H - 280, 40 + idx * 34),
-      w: 340,
-      h: 270,
-      z: ++topZIndex,
-      min: false,
-      max: false,
-    };
-    applyWindowRect(id);
-  });
+
+  const openIds = [
+    ...BUILTIN_WIN_IDS.filter((id) => !state.windowLayout[id]?.min),
+    ...(state.customWindows || []).map((c) => c.id).filter((id) => !state.windowLayout[id]?.min),
+  ];
+
+  // Align open windows into a clean, symmetric multi-row grid!
+  const count = openIds.length;
+  if (count === 5 && !openIds.includes('win-wallpaper') && (state.customWindows || []).length === 0) {
+    // Classic crisp 2-over-3 study desk grid
+    for (const id of BUILTIN_WIN_IDS) {
+      state.windowLayout[id] = {
+        ...defaults[id],
+        min: id === 'win-wallpaper' ? state.windowLayout[id].min : false,
+        max: false,
+      };
+      applyWindowRect(id);
+    }
+  } else {
+    const cols = count <= 2 ? count : count <= 4 ? 2 : 3;
+    const rows = Math.ceil(count / cols);
+    const cellH = Math.max(210, Math.floor((H - gap * (rows - 1)) / rows));
+
+    openIds.forEach((id, idx) => {
+      const r = Math.floor(idx / cols);
+      const isLastRow = r === rows - 1;
+      const itemsInRow = isLastRow ? count - r * cols : cols;
+      const c = idx % cols;
+      const cellW = Math.max(260, Math.floor((W - gap * (itemsInRow - 1)) / itemsInRow));
+      state.windowLayout[id] = {
+        x: c * (cellW + gap),
+        y: r * (cellH + gap),
+        w: cellW,
+        h: cellH,
+        z: 10 + idx,
+        min: false,
+        max: false,
+      };
+      applyWindowRect(id);
+    });
+  }
+
+  // Ensure minimized windows stay cleanly hidden
+  for (const id of Object.keys(state.windowLayout)) {
+    if (state.windowLayout[id]?.min) applyWindowRect(id);
+  }
+
   syncDockIndicators();
   persist();
   showToast(t('resetLayoutToast'));
@@ -511,8 +558,10 @@ function bindWindowInteractions(winEl) {
 
     const onMove = (ev) => {
       const { width: W, height: H } = getCanvasRect();
-      cfg.x = Math.max(0, Math.min(origX + (ev.clientX - startX), Math.max(0, W - 120)));
-      cfg.y = Math.max(0, Math.min(origY + (ev.clientY - startY), Math.max(0, H - 56)));
+      const rawX = origX + (ev.clientX - startX);
+      const rawY = origY + (ev.clientY - startY);
+      cfg.x = Math.max(0, Math.min(snapVal(rawX), Math.max(0, W - 120)));
+      cfg.y = Math.max(0, Math.min(snapVal(rawY), Math.max(0, H - 56)));
       winEl.style.left = `${Math.round(cfg.x)}px`;
       winEl.style.top = `${Math.round(cfg.y)}px`;
     };
@@ -552,8 +601,10 @@ function bindWindowInteractions(winEl) {
 
     const onMove = (ev) => {
       const { width: W, height: H } = getCanvasRect();
-      cfg.w = Math.max(260, Math.min(origW + (ev.clientX - startX), W - cfg.x));
-      cfg.h = Math.max(210, Math.min(origH + (ev.clientY - startY), H - cfg.y));
+      const rawW = origW + (ev.clientX - startX);
+      const rawH = origH + (ev.clientY - startY);
+      cfg.w = Math.max(260, Math.min(snapVal(rawW), W - cfg.x));
+      cfg.h = Math.max(210, Math.min(snapVal(rawH), H - cfg.y));
       winEl.style.width = `${Math.round(cfg.w)}px`;
       winEl.style.height = `${Math.round(cfg.h)}px`;
     };
@@ -1278,19 +1329,50 @@ function loadMusicIntoPlayer(source, embedUrl, title) {
   renderMusicPresets();
 }
 
+function syncMusicConnectButtons() {
+  const spBtn = document.getElementById('connectSpotifyBtn');
+  const ytBtn = document.getElementById('connectYoutubeBtn');
+  if (spBtn) spBtn.classList.toggle('connected', Boolean(state.music?.spotifyConnected));
+  if (ytBtn) ytBtn.classList.toggle('connected', Boolean(state.music?.youtubeConnected));
+}
+
 function renderMusicPresets() {
   const container = document.getElementById('musicPresetChips');
   if (!container) return;
-  const list = MUSIC_PRESETS[state.music.source] || MUSIC_PRESETS.youtube;
-  container.innerHTML = list.map((p) => `
-    <button class="preset-chip ${state.music.embedUrl === p.embedUrl ? 'active' : ''}" type="button" data-preset-id="${p.id}">
-      ${escapeHtml(p.title)}
-    </button>
-  `).join('');
+  const presets = MUSIC_PRESETS[state.music.source] || MUSIC_PRESETS.youtube;
+  const saved = (state.music.savedTracks || []).filter((s) => s.source === state.music.source);
+
+  container.innerHTML = `
+    ${saved.map((s) => `
+      <button class="preset-chip ${state.music.embedUrl === s.embedUrl ? 'active' : ''}" type="button" data-saved-id="${s.id}">
+        ★ ${escapeHtml(s.title)} <span data-del-saved="${s.id}" style="margin-inline-start:4px;opacity:0.7;">✕</span>
+      </button>
+    `).join('')}
+    ${presets.map((p) => `
+      <button class="preset-chip ${state.music.embedUrl === p.embedUrl ? 'active' : ''}" type="button" data-preset-id="${p.id}">
+        ${escapeHtml(p.title)}
+      </button>
+    `).join('')}
+  `;
+
+  container.querySelectorAll('[data-saved-id]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      const delEl = e.target.closest('[data-del-saved]');
+      if (delEl) {
+        e.stopPropagation();
+        state.music.savedTracks = (state.music.savedTracks || []).filter((x) => x.id !== delEl.dataset.delSaved);
+        persist();
+        renderMusicPresets();
+        return;
+      }
+      const item = saved.find((x) => x.id === btn.dataset.savedId);
+      if (item) loadMusicIntoPlayer(item.source, item.embedUrl, item.title);
+    });
+  });
 
   container.querySelectorAll('[data-preset-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const preset = list.find((p) => p.id === btn.dataset.presetId);
+      const preset = presets.find((p) => p.id === btn.dataset.presetId);
       if (preset) {
         loadMusicIntoPlayer(state.music.source, preset.embedUrl, preset.title);
       }
@@ -1340,6 +1422,47 @@ function initMusicWidget() {
     });
   });
 
+  document.getElementById('connectSpotifyBtn')?.addEventListener('click', () => {
+    window.open('https://open.spotify.com/', 'spotify_connect', 'width=560,height=700');
+    state.music.spotifyConnected = true;
+    syncMusicConnectButtons();
+    const firstSp = MUSIC_PRESETS.spotify[0];
+    if (state.music.source !== 'spotify') {
+      loadMusicIntoPlayer('spotify', firstSp.embedUrl, firstSp.title);
+    } else {
+      persist();
+    }
+    showToast('Spotify opened — sign in to play full tracks & paste any playlist link!');
+  });
+
+  document.getElementById('connectYoutubeBtn')?.addEventListener('click', () => {
+    window.open('https://music.youtube.com/', 'youtube_connect', 'width=560,height=700');
+    state.music.youtubeConnected = true;
+    syncMusicConnectButtons();
+    const firstYt = MUSIC_PRESETS.youtube[0];
+    if (state.music.source !== 'youtube') {
+      loadMusicIntoPlayer('youtube', firstYt.embedUrl, firstYt.title);
+    } else {
+      persist();
+    }
+    showToast('YouTube opened — sign in & paste any video or playlist link!');
+  });
+
+  document.getElementById('saveMusicTrackBtn')?.addEventListener('click', () => {
+    const customName = window.prompt('Save current track/playlist as:', state.music.title || 'My Study Playlist');
+    if (!customName || !customName.trim()) return;
+    state.music.savedTracks = state.music.savedTracks || [];
+    state.music.savedTracks.unshift({
+      id: uid('trk'),
+      source: state.music.source,
+      title: customName.trim(),
+      embedUrl: state.music.embedUrl,
+    });
+    persist();
+    renderMusicPresets();
+    showToast('Saved to your music library ★');
+  });
+
   document.getElementById('musicUrlForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = document.getElementById('musicUrlInput');
@@ -1353,6 +1476,7 @@ function initMusicWidget() {
     showToast(`Loaded ${parsed.title}`);
   });
 
+  syncMusicConnectButtons();
   loadMusicIntoPlayer(state.music.source, state.music.embedUrl, state.music.title);
   renderAmbientSliders();
 }
@@ -1500,128 +1624,219 @@ function renderNotesWidget() {
 }
 
 /* ==========================================================================
-   WINDOW 5: FLASHCARDS
+   WINDOW 5: FLASHCARDS STUDIO (FOLDERS + COLORS + SUBJECTS + 3-STEP GUIDE)
    ========================================================================== */
+
+function getFlashcardViewCards() {
+  if (activeDeckId === 'all') {
+    return state.decks.flatMap((d) =>
+      d.cards.map((c) => ({ ...c, _deckId: d.id, _deckName: d.name, _subject: d.subject, _color: d.color || '#4ea8ff' }))
+    );
+  }
+  const deck = state.decks.find((d) => d.id === activeDeckId);
+  if (!deck) return [];
+  return deck.cards.map((c) => ({
+    ...c,
+    _deckId: deck.id,
+    _deckName: deck.name,
+    _subject: deck.subject,
+    _color: deck.color || '#4ea8ff',
+  }));
+}
 
 function renderFlashcardsWidget() {
   const el = document.getElementById('flashcardsWidgetBody');
   if (!el) return;
 
-  if (!activeDeckId || !state.decks.some((d) => d.id === activeDeckId)) {
-    activeDeckId = state.decks[0]?.id || null;
+  if (activeDeckId !== 'all' && !state.decks.some((d) => d.id === activeDeckId)) {
+    activeDeckId = 'all';
   }
-  const deck = state.decks.find((d) => d.id === activeDeckId) || null;
-  if (deck && deck.cards.length > 0) {
-    cardIndex = ((cardIndex % deck.cards.length) + deck.cards.length) % deck.cards.length;
+
+  const allCards = state.decks.flatMap((d) => d.cards);
+  const doneToday = allCards.filter((c) => c.mastery === 'easy').length;
+  const badge = document.getElementById('fcTodayBadge');
+  if (badge) badge.textContent = `${doneToday}/${allCards.length}`;
+
+  const viewCards = getFlashcardViewCards();
+  if (viewCards.length > 0) {
+    cardIndex = ((cardIndex % viewCards.length) + viewCards.length) % viewCards.length;
   } else {
     cardIndex = 0;
   }
-  const card = deck?.cards[cardIndex] || null;
-  const mastered = deck ? deck.cards.filter((c) => c.mastery === 'easy' || c.mastery === 'good').length : 0;
-  const pct = deck && deck.cards.length ? Math.round((mastered / deck.cards.length) * 100) : 0;
-
-  document.querySelectorAll('#fcModeSeg .seg-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.fcmode === flashcardMode);
-  });
+  const currentCard = viewCards[cardIndex] || null;
+  const currentDeck = activeDeckId === 'all' ? null : state.decks.find((d) => d.id === activeDeckId);
+  const masteredView = viewCards.filter((c) => c.mastery === 'easy').length;
+  const pct = viewCards.length ? Math.round((masteredView / viewCards.length) * 100) : 0;
 
   el.innerHTML = `
-    <div class="fc-top-bar">
-      <select id="deckSelect" style="flex:1;">
-        ${state.decks.map((d) => `<option value="${d.id}" ${d.id === activeDeckId ? 'selected' : ''}>${escapeHtml(d.name)} (${d.cards.length})</option>`).join('')}
-      </select>
-      <button class="btn secondary xs" type="button" id="quickNewDeckBtn">+ Deck</button>
-      <span class="tag sage">${pct}%</span>
-    </div>
+    <div class="fc-studio-grid">
+      <!-- Left Pane: Folders / Groups -->
+      <div class="fc-folders-pane">
+        <div class="fc-pane-label">${escapeHtml(t('fcGroups'))}</div>
+        <button class="fc-folder-item ${activeDeckId === 'all' ? 'active' : ''}" type="button" data-fc-folder="all">
+          <span class="fc-folder-dot" style="background:#94a3b8;"></span>
+          <span class="fc-folder-name">${escapeHtml(t('fcAll'))}</span>
+          <span class="muted" style="font-size:0.68rem;">${allCards.length}</span>
+        </button>
+        ${state.decks.map((d) => `
+          <button class="fc-folder-item ${activeDeckId === d.id ? 'active' : ''}" type="button" data-fc-folder="${d.id}" title="${escapeHtml(d.name)} (${escapeHtml(d.subject || '')})">
+            <span class="fc-folder-dot" style="background:${escapeHtml(d.color || '#4ea8ff')};box-shadow:0 0 8px ${escapeHtml(d.color || '#4ea8ff')};"></span>
+            <span class="fc-folder-name">${escapeHtml(d.name)}</span>
+            <span class="muted" style="font-size:0.68rem;">${d.cards.length}</span>
+          </button>
+        `).join('')}
+      </div>
 
-    <div class="progress-bar-track">
-      <div class="progress-bar-fill" style="width:${pct}%"></div>
-    </div>
-
-    ${
-      flashcardMode === 'study'
-        ? card
-          ? `
-            <div class="flashcard-scene" id="flashcardScene">
-              <div class="flashcard-inner ${cardFlipped ? 'flipped' : ''}" id="flashcardInner">
-                <div class="flashcard-face">
-                  <div style="display:flex;justify-content:space-between;">
-                    <span class="tag accent">${escapeHtml(t('question'))}</span>
-                    <span class="tag">${cardIndex + 1}/${deck.cards.length}</span>
-                  </div>
-                  <div class="flashcard-text">${escapeHtml(card.front)}</div>
-                  <div style="text-align:center;font-size:0.7rem;color:var(--text-muted);">
-                    ${card.hint ? (showHint ? `💡 ${escapeHtml(card.hint)}` : `<button class="btn ghost xs" type="button" id="revealHintBtn">💡</button>`) : escapeHtml(t('tapToFlip'))}
-                  </div>
-                </div>
-                <div class="flashcard-face flashcard-back">
-                  <div style="display:flex;justify-content:space-between;">
-                    <span class="tag sage">${escapeHtml(t('answer'))}</span>
-                    <span class="tag">${cardIndex + 1}/${deck.cards.length}</span>
-                  </div>
-                  <div class="flashcard-text">${escapeHtml(card.back)}</div>
-                  <div style="text-align:center;font-size:0.7rem;color:var(--text-muted);">${escapeHtml(t('tapToFlip'))}</div>
-                </div>
-              </div>
+      <!-- Middle Pane (visible when maximized): Card Previews in Folder -->
+      <div class="fc-cards-col">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <strong style="font-size:0.86rem;">${escapeHtml(currentDeck ? currentDeck.name : t('fcAll'))}</strong>
+            <div class="muted" style="font-size:0.7rem;">
+              ${currentDeck ? `${escapeHtml(currentDeck.subject || '')} · ` : ''}${viewCards.length} cards
             </div>
-            <div class="fc-controls-row">
-              <div style="display:flex;gap:4px;">
-                <button class="btn secondary xs" type="button" id="fcPrevBtn">←</button>
-                <button class="btn secondary xs" type="button" id="fcShuffleBtn">🔀</button>
-                <button class="btn secondary xs" type="button" id="fcNextBtn">→</button>
-              </div>
-              <div style="display:flex;gap:4px;">
-                <button class="btn danger xs" type="button" data-rate="again">${escapeHtml(t('again'))}</button>
-                <button class="btn secondary xs" type="button" data-rate="good">${escapeHtml(t('good'))}</button>
-                <button class="btn primary xs" type="button" data-rate="easy">${escapeHtml(t('easy'))}</button>
-              </div>
-            </div>
-          `
-          : `<div class="empty-mini">No cards yet.</div>`
-        : `
-          <form class="inline-form" id="addCardForm" style="flex-direction:column;align-items:stretch;">
-            <input type="text" name="front" placeholder="${escapeHtml(t('question'))}" required />
-            <input type="text" name="back" placeholder="${escapeHtml(t('answer'))}" required />
-            <div class="inline-form">
-              <input type="text" name="hint" placeholder="Hint..." />
-              <button class="btn primary xs" type="submit">+ ${escapeHtml(t('addCard'))}</button>
-            </div>
-          </form>
-          <div class="fc-manage-list">
-            ${
-              deck?.cards.length
-                ? deck.cards.map((c) => `
-                  <div class="fc-mini-row">
-                    <div style="min-width:0;flex:1;">
-                      <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.front)}</strong>
-                      <span class="muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.back)}</span>
-                    </div>
-                    <button class="win-btn" type="button" data-del-card="${c.id}">✕</button>
-                  </div>`).join('')
-                : `<div class="empty-mini">Add cards above</div>`
-            }
           </div>
-        `
-    }
+          ${
+            currentDeck
+              ? `<button class="win-btn danger" type="button" id="fcDeleteFolderBtn" title="${escapeHtml(t('delete'))}">✕</button>`
+              : ''
+          }
+        </div>
+        ${
+          viewCards.length
+            ? viewCards.map((c, i) => `
+              <div class="fc-list-preview ${i === cardIndex ? 'active' : ''}" data-fc-jump="${i}">
+                <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+                  <strong style="font-size:0.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.front)}</strong>
+                  <button class="win-btn" type="button" data-fc-del-card="${c._deckId}::${c.id}" title="${escapeHtml(t('delete'))}">✕</button>
+                </div>
+                <div class="muted" style="font-size:0.7rem;">•••••</div>
+                <div>
+                  <span class="tag ${c.mastery === 'easy' ? 'sage' : c.mastery === 'again' ? 'danger' : c.mastery === 'good' ? 'amber' : ''}">
+                    ${c.mastery === 'easy' ? escapeHtml(t('easy')) : c.mastery === 'again' ? escapeHtml(t('again')) : c.mastery === 'good' ? escapeHtml(t('good')) : escapeHtml(t('fcNewBadge'))}
+                  </span>
+                </div>
+              </div>
+            `).join('')
+            : `<div class="empty-mini">${escapeHtml(t('fcNoCards'))}</div>`
+        }
+      </div>
+
+      <!-- Right Pane: 3D Flip Study Stage -->
+      <div class="fc-stage-pane">
+        <div class="fc-stage-top">
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+            ${
+              currentDeck
+                ? `<span class="fc-folder-dot" style="background:${escapeHtml(currentDeck.color || '#4ea8ff')};"></span>
+                   <span class="tag" style="white-space:nowrap;">${escapeHtml(currentDeck.subject || 'Study')}</span>`
+                : `<span class="tag">${escapeHtml(t('fcAll'))}</span>`
+            }
+            <span class="muted" style="font-size:0.7rem;">${doneToday}/${allCards.length} ${escapeHtml(t('fcCompletedToday'))}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-family:'JetBrains Mono',monospace;font-size:0.73rem;font-weight:700;">
+              ${viewCards.length ? `${String(cardIndex + 1).padStart(2, '0')} / ${String(viewCards.length).padStart(2, '0')}` : '00 / 00'}
+            </span>
+            <button class="win-btn" type="button" id="fcShuffleBtn" title="${escapeHtml(t('shuffle'))}">🔀</button>
+          </div>
+        </div>
+
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" style="width:${pct}%"></div>
+        </div>
+
+        ${
+          currentCard
+            ? `
+              <div class="flashcard-scene" id="flashcardScene">
+                <div class="flashcard-inner ${cardFlipped ? 'flipped' : ''}" id="flashcardInner">
+                  <div class="flashcard-face" style="border-top:3px solid ${escapeHtml(currentCard._color)};">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span class="tag accent">${escapeHtml(currentCard._subject || t('question'))}</span>
+                      <button class="win-btn" type="button" data-fc-del-card="${currentCard._deckId}::${currentCard.id}" title="${escapeHtml(t('delete'))}">✕</button>
+                    </div>
+                    <div class="flashcard-text">${escapeHtml(currentCard.front)}</div>
+                    <div style="text-align:center;font-size:0.7rem;color:var(--text-muted);">
+                      ${currentCard.hint ? (showHint ? `💡 ${escapeHtml(currentCard.hint)}` : `<button class="btn ghost xs" type="button" id="revealHintBtn">💡</button>`) : escapeHtml(t('tapToFlip'))}
+                    </div>
+                  </div>
+                  <div class="flashcard-face flashcard-back">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span class="tag sage">${escapeHtml(t('answer'))}</span>
+                      <span class="tag">${escapeHtml(currentCard._deckName)}</span>
+                    </div>
+                    <div class="flashcard-text">${escapeHtml(currentCard.back)}</div>
+                    <div style="text-align:center;font-size:0.7rem;color:var(--text-muted);">${escapeHtml(t('tapToFlip'))}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="fc-controls-row">
+                <div style="display:flex;gap:4px;">
+                  <button class="win-btn" type="button" id="fcPrevBtn">‹</button>
+                  <button class="win-btn" type="button" id="fcNextBtn">›</button>
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  <button class="rate-pill easy" type="button" data-rate="easy">🔥 ${escapeHtml(t('easy'))}</button>
+                  <button class="rate-pill medium" type="button" data-rate="good">🔥 ${escapeHtml(t('good'))}</button>
+                  <button class="rate-pill hard" type="button" data-rate="again">🔥 ${escapeHtml(t('again'))}</button>
+                </div>
+              </div>
+            `
+            : `<div class="empty-mini" style="margin:auto 0;">
+                 <div style="margin-bottom:8px;">${escapeHtml(t('fcNoCards'))}</div>
+                 <button class="btn sky xs" type="button" id="fcEmptyAddBtn">+ ${escapeHtml(t('addCard'))}</button>
+               </div>`
+        }
+      </div>
+    </div>
   `;
 
-  el.querySelector('#deckSelect')?.addEventListener('change', (e) => {
-    activeDeckId = e.target.value;
-    cardIndex = 0;
-    cardFlipped = false;
-    showHint = false;
-    renderFlashcardsWidget();
+  el.querySelectorAll('[data-fc-folder]').forEach((b) => {
+    b.addEventListener('click', () => {
+      activeDeckId = b.dataset.fcFolder;
+      cardIndex = 0;
+      cardFlipped = false;
+      showHint = false;
+      renderFlashcardsWidget();
+    });
   });
 
-  el.querySelector('#quickNewDeckBtn')?.addEventListener('click', () => {
-    const name = window.prompt('Deck name:');
-    if (!name || !name.trim()) return;
-    const nd = { id: uid('deck'), name: name.trim(), subject: 'Study', cards: [] };
-    state.decks.push(nd);
-    activeDeckId = nd.id;
-    flashcardMode = 'manage';
+  el.querySelectorAll('[data-fc-jump]').forEach((item) => {
+    item.addEventListener('click', (e) => {
+      if (e.target.closest('[data-fc-del-card]')) return;
+      cardIndex = Number(item.dataset.fcJump);
+      cardFlipped = false;
+      showHint = false;
+      renderFlashcardsWidget();
+    });
+  });
+
+  el.querySelector('#fcDeleteFolderBtn')?.addEventListener('click', () => {
+    if (!currentDeck) return;
+    state.decks = state.decks.filter((d) => d.id !== currentDeck.id);
+    activeDeckId = 'all';
+    cardIndex = 0;
     persist();
     renderFlashcardsWidget();
+    showToast('Folder deleted');
   });
+
+  el.querySelectorAll('[data-fc-del-card]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const [deckId, cId] = b.dataset.fcDelCard.split('::');
+      const d = state.decks.find((x) => x.id === deckId);
+      if (d) {
+        d.cards = d.cards.filter((c) => c.id !== cId);
+        persist();
+        renderFlashcardsWidget();
+      }
+    });
+  });
+
+  el.querySelector('#fcEmptyAddBtn')?.addEventListener('click', openNewCardModal);
 
   el.querySelector('#revealHintBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1629,7 +1844,8 @@ function renderFlashcardsWidget() {
     renderFlashcardsWidget();
   });
 
-  el.querySelector('#flashcardScene')?.addEventListener('click', () => {
+  el.querySelector('#flashcardScene')?.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
     cardFlipped = !cardFlipped;
     el.querySelector('#flashcardInner')?.classList.toggle('flipped', cardFlipped);
   });
@@ -1649,11 +1865,12 @@ function renderFlashcardsWidget() {
   });
 
   el.querySelector('#fcShuffleBtn')?.addEventListener('click', () => {
-    if (!deck) return;
-    for (let i = deck.cards.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deck.cards[i], deck.cards[j]] = [deck.cards[j], deck.cards[i]];
-    }
+    state.decks.forEach((d) => {
+      for (let i = d.cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [d.cards[i], d.cards[j]] = [d.cards[j], d.cards[i]];
+      }
+    });
     cardIndex = 0;
     cardFlipped = false;
     persist();
@@ -1662,8 +1879,16 @@ function renderFlashcardsWidget() {
 
   el.querySelectorAll('[data-rate]').forEach((b) => {
     b.addEventListener('click', () => {
-      if (!card) return;
-      card.mastery = b.dataset.rate;
+      if (!currentCard) return;
+      const d = state.decks.find((x) => x.id === currentCard._deckId);
+      const realCard = d?.cards.find((c) => c.id === currentCard.id);
+      if (realCard) {
+        realCard.mastery = b.dataset.rate;
+        // Spaced-repetition smart scheduling: move Easy to end, keep Hard nearby
+        if (b.dataset.rate === 'easy' && d.cards.length > 1) {
+          d.cards = [...d.cards.filter((c) => c.id !== realCard.id), realCard];
+        }
+      }
       cardIndex += 1;
       cardFlipped = false;
       showHint = false;
@@ -1671,26 +1896,124 @@ function renderFlashcardsWidget() {
       renderFlashcardsWidget();
     });
   });
+}
 
-  el.querySelector('#addCardForm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (!deck) return;
-    const fd = new FormData(e.target);
-    const front = String(fd.get('front') || '').trim();
-    const back = String(fd.get('back') || '').trim();
-    if (!front || !back) return;
-    deck.cards.push({ id: uid('card'), front, back, hint: String(fd.get('hint') || '').trim(), mastery: 'new' });
-    persist();
-    renderFlashcardsWidget();
+function openNewFolderModal() {
+  const modal = document.getElementById('fcFolderModal');
+  const colorsEl = document.getElementById('fcFolderColors');
+  const subjSel = document.getElementById('fcSubjectSelect');
+
+  if (colorsEl) {
+    colorsEl.innerHTML = FOLDER_COLORS.map((c) => `
+      <button class="folder-color-btn ${c.hex === selectedFolderColor ? 'active' : ''}" type="button"
+        data-pick-fcolor="${c.hex}" style="background:${c.hex};color:${c.hex};" title="${c.label}"></button>
+    `).join('');
+    colorsEl.querySelectorAll('[data-pick-fcolor]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedFolderColor = btn.dataset.pickFcolor;
+        colorsEl.querySelectorAll('.folder-color-btn').forEach((x) => {
+          x.classList.toggle('active', x.dataset.pickFcolor === selectedFolderColor);
+        });
+      });
+    });
+  }
+
+  if (subjSel) {
+    subjSel.innerHTML = `
+      <option value="" disabled selected>${escapeHtml(t('fcSelectSubjectPh'))}</option>
+      ${FLASHCARD_SUBJECTS.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+    `;
+  }
+
+  if (modal) modal.hidden = false;
+}
+
+function openNewCardModal() {
+  if (state.decks.length === 0) {
+    openNewFolderModal();
+    showToast('Create a folder first!');
+    return;
+  }
+  const modal = document.getElementById('fcCardModal');
+  const deckSel = document.getElementById('fcCardDeckSelect');
+  if (deckSel) {
+    const preferred = activeDeckId !== 'all' ? activeDeckId : state.decks[0]?.id;
+    deckSel.innerHTML = state.decks
+      .map((d) => `<option value="${d.id}" ${d.id === preferred ? 'selected' : ''}>${escapeHtml(d.name)} (${escapeHtml(d.subject || '')})</option>`)
+      .join('');
+  }
+  if (modal) modal.hidden = false;
+}
+
+function initFlashcardModals() {
+  const folderModal = document.getElementById('fcFolderModal');
+  const cardModal = document.getElementById('fcCardModal');
+  const howModal = document.getElementById('fcHowModal');
+
+  const closeFolder = () => { if (folderModal) folderModal.hidden = true; };
+  const closeCard = () => { if (cardModal) cardModal.hidden = true; };
+  const closeHow = () => { if (howModal) howModal.hidden = true; };
+
+  document.getElementById('openNewFolderModalBtn')?.addEventListener('click', openNewFolderModal);
+  document.getElementById('openNewCardModalBtn')?.addEventListener('click', openNewCardModal);
+  document.getElementById('openFcHowModalBtn')?.addEventListener('click', () => {
+    if (howModal) howModal.hidden = false;
   });
 
-  el.querySelectorAll('[data-del-card]').forEach((b) => {
-    b.addEventListener('click', () => {
-      if (!deck) return;
-      deck.cards = deck.cards.filter((c) => c.id !== b.dataset.delCard);
-      persist();
-      renderFlashcardsWidget();
-    });
+  document.getElementById('fcFolderCloseBtn')?.addEventListener('click', closeFolder);
+  document.getElementById('fcFolderCancelBtn')?.addEventListener('click', closeFolder);
+  folderModal?.addEventListener('click', (e) => { if (e.target === folderModal) closeFolder(); });
+
+  document.getElementById('fcCardCloseBtn')?.addEventListener('click', closeCard);
+  document.getElementById('fcCardCancelBtn')?.addEventListener('click', closeCard);
+  cardModal?.addEventListener('click', (e) => { if (e.target === cardModal) closeCard(); });
+
+  document.getElementById('fcHowCloseBtn')?.addEventListener('click', closeHow);
+  document.getElementById('fcHowStartBtn')?.addEventListener('click', closeHow);
+  howModal?.addEventListener('click', (e) => { if (e.target === howModal) closeHow(); });
+
+  document.getElementById('fcFolderForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const name = String(fd.get('name') || '').trim();
+    const subject = String(fd.get('subject') || 'SVT').trim();
+    if (!name) return;
+    const newDeck = {
+      id: uid('deck'),
+      name,
+      subject,
+      color: selectedFolderColor || '#4ea8ff',
+      cards: [],
+    };
+    state.decks.push(newDeck);
+    activeDeckId = newDeck.id;
+    cardIndex = 0;
+    persist();
+    e.target.reset();
+    closeFolder();
+    renderFlashcardsWidget();
+    showToast(`📁 ${name} (${subject})`);
+  });
+
+  document.getElementById('fcCardForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const deckId = String(fd.get('deckId') || '');
+    const front = String(fd.get('front') || '').trim();
+    const back = String(fd.get('back') || '').trim();
+    const hint = String(fd.get('hint') || '').trim();
+    const deck = state.decks.find((d) => d.id === deckId) || state.decks[0];
+    if (!deck || !front || !back) return;
+
+    deck.cards.push({ id: uid('card'), front, back, hint, mastery: 'new' });
+    activeDeckId = deck.id;
+    cardIndex = deck.cards.length - 1;
+    cardFlipped = false;
+    persist();
+    e.target.reset();
+    closeCard();
+    renderFlashcardsWidget();
+    showToast('Card added!');
   });
 }
 
@@ -2035,16 +2358,18 @@ async function reloadWorkspaceForCurrentAccount({ seedState = null } = {}) {
   }
 
   activeNoteId = state.notes[0]?.id || null;
-  activeDeckId = state.decks[0]?.id || null;
+  activeDeckId = 'all';
   cardIndex = 0;
   cardFlipped = false;
   showHint = false;
 
   applyTheme(state.theme || 'midnight');
   applyGlow(state.glow || 'radiant');
+  applySnapGridMode();
   applyLanguage();
   applyDesktopWallpaper();
   updateTimerUI();
+  syncMusicConnectButtons();
   loadMusicIntoPlayer(state.music.source, state.music.embedUrl, state.music.title);
 
   applyAllWindowRects();
@@ -2220,6 +2545,12 @@ function initKeyboardShortcuts() {
       if (tourActive) { endTour(); return; }
       const cwm = document.getElementById('createWinModal');
       if (cwm && !cwm.hidden) { cwm.hidden = true; return; }
+      const fcf = document.getElementById('fcFolderModal');
+      if (fcf && !fcf.hidden) { fcf.hidden = true; return; }
+      const fcc = document.getElementById('fcCardModal');
+      if (fcc && !fcc.hidden) { fcc.hidden = true; return; }
+      const fch = document.getElementById('fcHowModal');
+      if (fch && !fch.hidden) { fch.hidden = true; return; }
       const auth = document.getElementById('authModal');
       if (auth && !auth.hidden) { closeAuthModal(); return; }
       const acc = document.getElementById('accountModal');
@@ -2234,10 +2565,13 @@ function initKeyboardShortcuts() {
     }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
-    if (e.code === 'Space' && flashcardMode === 'study') {
-      e.preventDefault();
-      cardFlipped = !cardFlipped;
-      document.getElementById('flashcardInner')?.classList.toggle('flipped', cardFlipped);
+    if (e.code === 'Space') {
+      const inner = document.getElementById('flashcardInner');
+      if (inner) {
+        e.preventDefault();
+        cardFlipped = !cardFlipped;
+        inner.classList.toggle('flipped', cardFlipped);
+      }
     }
   });
 }
@@ -2277,8 +2611,14 @@ async function bootstrap() {
     showToast(next === 'ar' ? 'اللغة: العربية' : next === 'fr' ? 'Langue : Français' : 'Language: English');
   });
 
-  // Tidy / Arrange Windows
+  // Tidy / Align Grid & Snap-to-Grid toggle
   document.getElementById('tidyLayoutBtn')?.addEventListener('click', tidyAllWindows);
+  document.getElementById('snapGridBtn')?.addEventListener('click', () => {
+    state.snapToGrid = state.snapToGrid === false;
+    applySnapGridMode();
+    persist();
+    showToast(state.snapToGrid ? '🧲 Snap-to-Grid ON' : 'Snap-to-Grid OFF');
+  });
 
   // Topbar Focus Timer controls
   document.getElementById('topbarTimerToggle')?.addEventListener('click', toggleTimer);
@@ -2318,16 +2658,6 @@ async function bootstrap() {
   // Notes New Button
   document.getElementById('newNoteHeaderBtn')?.addEventListener('click', createNewNote);
 
-  // Flashcards Study/Edit Toggle
-  document.querySelectorAll('#fcModeSeg .seg-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      flashcardMode = btn.dataset.fcmode;
-      cardFlipped = false;
-      showHint = false;
-      renderFlashcardsWidget();
-    });
-  });
-
   // Calendar Month Controls
   document.getElementById('calPrevBtn')?.addEventListener('click', () => {
     calMonth -= 1;
@@ -2357,6 +2687,7 @@ async function bootstrap() {
 
   initAuthUI();
   initCreateWindowModal();
+  initFlashcardModals();
   initTourUI();
   initMusicWidget();
   initKeyboardShortcuts();
