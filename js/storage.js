@@ -3,6 +3,8 @@
    ========================================================================== */
 
 const STATE_KEY = 'maison_etude_state_v1';
+const ACCOUNTS_KEY = 'maison_etude_accounts_v1';
+const SESSION_KEY = 'maison_etude_session_v1';
 const DB_NAME = 'maison_etude_photos_db';
 const STORE_NAME = 'photos';
 
@@ -108,6 +110,21 @@ export const I18N = {
     studyGoalLabel: 'Daily motto / goal',
     saveProfile: 'Save Profile',
     photoWallTitle: 'Personal Photo Wall & Vision Board',
+    signIn: 'Sign In',
+    signUp: 'Create Account',
+    signOut: 'Sign Out',
+    account: 'Account',
+    saved: 'Saved',
+    authSubtitle: 'Sign in to save your notes, flashcards, tasks, calendar, and photos.',
+    emailOrUser: 'Email or Username',
+    password: 'Password',
+    confirmPassword: 'Confirm Password',
+    displayName: 'Display Name',
+    importGuestData: 'Keep my current desk items in this account',
+    continueGuest: 'Continue as Guest',
+    exportBackup: 'Download Backup (.json)',
+    importBackup: 'Restore Backup',
+    localSyncNote: 'Your account saves automatically in this browser. Use Download Backup to move your desk to another device.',
   },
   fr: {
     brandSubtitle: 'Maison d’Étude Cosy',
@@ -210,6 +227,21 @@ export const I18N = {
     studyGoalLabel: 'Devise / objectif du jour',
     saveProfile: 'Enregistrer',
     photoWallTitle: 'Mur Photo Personnel & Vision Board',
+    signIn: 'Connexion',
+    signUp: 'Créer un compte',
+    signOut: 'Déconnexion',
+    account: 'Compte',
+    saved: 'Enregistré',
+    authSubtitle: 'Connectez-vous pour sauvegarder vos notes, flashcards, tâches, calendrier et photos.',
+    emailOrUser: 'Email ou Nom d’utilisateur',
+    password: 'Mot de passe',
+    confirmPassword: 'Confirmer le mot de passe',
+    displayName: 'Prénom / Nom',
+    importGuestData: 'Garder mes éléments actuels dans ce compte',
+    continueGuest: 'Continuer en invité',
+    exportBackup: 'Télécharger sauvegarde (.json)',
+    importBackup: 'Importer sauvegarde',
+    localSyncNote: 'Votre compte est sauvegardé automatiquement dans ce navigateur. Utilisez Télécharger sauvegarde pour changer d’appareil.',
   },
 };
 
@@ -483,9 +515,17 @@ Cellular respiration converts glucose and oxygen into usable energy (ATP).
   };
 }
 
-export function loadState() {
+function stateKeyFor(ownerId) {
+  return `${STATE_KEY}::${ownerId || 'guest'}`;
+}
+
+export function loadState(ownerId = 'guest') {
   try {
-    const raw = localStorage.getItem(STATE_KEY);
+    let raw = localStorage.getItem(stateKeyFor(ownerId));
+    // Seamless migration from legacy single-user key for guest
+    if (!raw && ownerId === 'guest') {
+      raw = localStorage.getItem(STATE_KEY);
+    }
     if (!raw) return createDefaultState();
     const parsed = JSON.parse(raw);
     const defaults = createDefaultState();
@@ -500,12 +540,133 @@ export function loadState() {
   }
 }
 
-export function saveState(state) {
+export function saveState(state, ownerId = 'guest') {
   try {
-    localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    localStorage.setItem(stateKeyFor(ownerId), JSON.stringify(state));
   } catch (err) {
     console.warn('Could not save state to localStorage', err);
   }
+}
+
+/* ---------------- Account Authentication (Salted SHA-256) ---------------- */
+
+function loadAccounts() {
+  try {
+    return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveAccounts(accounts) {
+  localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+async function hashPassword(password, salt) {
+  const input = `${salt}::${password}`;
+  if (window.crypto?.subtle) {
+    const buf = new TextEncoder().encode(input);
+    const digest = await window.crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  // Fallback hash if SubtleCrypto unavailable in non-secure context
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function generateSalt() {
+  if (window.crypto?.getRandomValues) {
+    const arr = new Uint8Array(12);
+    window.crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
+export function getActiveSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const { userId } = JSON.parse(raw);
+    const accounts = loadAccounts();
+    return accounts.find((a) => a.id === userId) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveSession(userId, remember = true) {
+  localStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
+  if (!userId) return;
+  const payload = JSON.stringify({ userId, signedInAt: Date.now() });
+  if (remember) localStorage.setItem(SESSION_KEY, payload);
+  else sessionStorage.setItem(SESSION_KEY, payload);
+}
+
+export async function registerAccount({ name, identifier, password, importState = null, importPhotos = [] }) {
+  const cleanId = String(identifier || '').trim().toLowerCase();
+  const cleanName = String(name || '').trim();
+  if (!cleanName) throw new Error('Please enter your name.');
+  if (cleanId.length < 3) throw new Error('Email or username must be at least 3 characters.');
+  if (String(password || '').length < 6) throw new Error('Password must be at least 6 characters.');
+
+  const accounts = loadAccounts();
+  if (accounts.some((a) => a.identifier === cleanId)) {
+    throw new Error('An account with this email/username already exists.');
+  }
+
+  const salt = generateSalt();
+  const passwordHash = await hashPassword(password, salt);
+  const account = {
+    id: `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    name: cleanName,
+    identifier: cleanId,
+    salt,
+    passwordHash,
+    createdAt: Date.now(),
+  };
+
+  accounts.push(account);
+  saveAccounts(accounts);
+
+  const initialState = importState ? JSON.parse(JSON.stringify(importState)) : createDefaultState();
+  initialState.profile = { ...initialState.profile, name: cleanName };
+  saveState(initialState, account.id);
+
+  if (importPhotos && importPhotos.length > 0) {
+    for (const p of importPhotos) {
+      await savePhotoRecord({ ...p, id: `${account.id}-${p.id}`, ownerId: account.id });
+    }
+  }
+
+  setActiveSession(account.id, true);
+  return account;
+}
+
+export async function loginAccount({ identifier, password, remember = true }) {
+  const cleanId = String(identifier || '').trim().toLowerCase();
+  const accounts = loadAccounts();
+  const account = accounts.find((a) => a.identifier === cleanId);
+  if (!account) {
+    throw new Error('No account found with that email or username.');
+  }
+  const hash = await hashPassword(password, account.salt);
+  if (hash !== account.passwordHash) {
+    throw new Error('Incorrect password. Please try again.');
+  }
+  setActiveSession(account.id, remember);
+  return account;
+}
+
+export function logoutAccount() {
+  setActiveSession(null);
 }
 
 /* ---------------- IndexedDB Photo Store ---------------- */
@@ -524,24 +685,28 @@ function openPhotoDB() {
   });
 }
 
-function defaultPhotos() {
+function defaultPhotos(ownerId = 'guest') {
+  const prefix = ownerId === 'guest' ? 'starter' : `${ownerId}-starter`;
   return [
     {
-      id: 'starter-1',
+      id: `${prefix}-1`,
+      ownerId,
       caption: 'Golden Hour Study Desk',
       date: getTodayISO(),
       style: 'polaroid',
       dataUrl: makeArtSvgDataUrl(['#e6b89c', '#f5e1ce', '#6c4f3d', '#fff3d1'], 'Warm Library'),
     },
     {
-      id: 'starter-2',
+      id: `${prefix}-2`,
+      ownerId,
       caption: 'Quiet Mountain Morning',
       date: getTodayISO(),
       style: 'arch',
       dataUrl: makeArtSvgDataUrl(['#a8c8b5', '#e4efe7', '#355c47', '#f7f3cf'], 'Calm Focus'),
     },
     {
-      id: 'starter-3',
+      id: `${prefix}-3`,
+      ownerId,
       caption: 'Midnight Lo-Fi Horizon',
       date: getTodayISO(),
       style: 'polaroid',
@@ -550,7 +715,7 @@ function defaultPhotos() {
   ];
 }
 
-export async function loadAllPhotos() {
+export async function loadAllPhotos(ownerId = 'guest') {
   try {
     const db = await openPhotoDB();
     return await new Promise((resolve, reject) => {
@@ -558,9 +723,10 @@ export async function loadAllPhotos() {
       const store = tx.objectStore(STORE_NAME);
       const req = store.getAll();
       req.onsuccess = async () => {
-        const items = req.result || [];
+        const all = req.result || [];
+        const items = all.filter((p) => (p.ownerId || 'guest') === ownerId);
         if (items.length === 0) {
-          const starters = defaultPhotos();
+          const starters = defaultPhotos(ownerId);
           for (const p of starters) {
             await savePhotoRecord(p);
           }
@@ -573,7 +739,7 @@ export async function loadAllPhotos() {
       req.onerror = () => reject(req.error);
     });
   } catch {
-    return defaultPhotos();
+    return defaultPhotos(ownerId);
   }
 }
 
@@ -581,7 +747,11 @@ export async function savePhotoRecord(photo) {
   const db = await openPhotoDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put({ ...photo, createdAt: photo.createdAt || Date.now() });
+    tx.objectStore(STORE_NAME).put({
+      ...photo,
+      ownerId: photo.ownerId || 'guest',
+      createdAt: photo.createdAt || Date.now(),
+    });
     tx.oncomplete = () => resolve(true);
     tx.onerror = () => reject(tx.error);
   });
