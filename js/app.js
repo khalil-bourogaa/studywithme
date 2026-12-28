@@ -1,5 +1,8 @@
 /* ==========================================================================
-   Maison d'Étude — Single-View Desktop Study Home Controller
+   www.studywithme — Floating Movable Desktop OS Controller
+   Features: Drag/Resize/Max/Min Windows, Custom User Windows, Full-Screen
+   Photo Wallpaper, YouTube/Spotify + Ambient Audio, Tasks+Timer, Notes,
+   3D Flashcards, Calendar, EN/FR/AR (RTL), Interactive Tutorial, Supabase Sync
    ========================================================================== */
 
 import {
@@ -13,6 +16,7 @@ import {
   deletePhotoRecord,
   parseMusicUrl,
   getTodayISO,
+  addDaysISO,
 } from './storage.js';
 import { AMBIENT_CHANNELS, ambientMixer } from './audio.js';
 import {
@@ -25,20 +29,29 @@ import {
   saveCloudWorkspace,
   fetchCloudPhotos,
   uploadCloudPhoto,
-  updateCloudPhotoStyle,
   deleteCloudPhoto,
 } from './supabase-client.js';
 
-let currentAccount = null; // { id, name, identifier, isCloud: true } | null
+const BUILTIN_WIN_IDS = [
+  'win-tasks',
+  'win-music',
+  'win-notes',
+  'win-flashcards',
+  'win-calendar',
+  'win-wallpaper',
+];
+
+let currentAccount = null;
 let state = loadState('guest');
 let photos = [];
 let cloudSaveTimer = null;
 
-// Widget local UI states
+// Window stacking & local states
+let topZIndex = 20;
 let taskFilter = 'today';
 let activeNoteId = state.notes[0]?.id || null;
 let activeDeckId = state.decks[0]?.id || null;
-let flashcardMode = 'study'; // 'study' | 'manage'
+let flashcardMode = 'study';
 let cardIndex = 0;
 let cardFlipped = false;
 let showHint = false;
@@ -48,11 +61,11 @@ let calYear = nowInit.getFullYear();
 let calMonth = nowInit.getMonth();
 let selectedCalDate = getTodayISO();
 
-let activePhotoIndex = 0;
-let activeLightboxPhotoId = null;
-let expandedWidgetId = null;
+// Interactive Tutorial state
+let tourStepIdx = 0;
+let tourActive = false;
 
-// Live Focus / Task Timer Engine
+// Focus / Task Timer Engine
 const timer = {
   totalSec: 25 * 60,
   remainingSec: 25 * 60,
@@ -66,7 +79,7 @@ const timer = {
 
 function t(key) {
   const dict = I18N[state.lang] || I18N.en;
-  return dict[key] || I18N.en[key] || key;
+  return dict[key] ?? I18N.en[key] ?? key;
 }
 
 function escapeHtml(str) {
@@ -107,7 +120,7 @@ function showToast(msg) {
   container.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
-    el.style.transform = 'translateY(6px)';
+    el.style.transform = 'translateY(-6px)';
     el.style.transition = 'all 0.2s ease';
     setTimeout(() => el.remove(), 200);
   }, 2200);
@@ -158,6 +171,12 @@ function persist() {
   }
 }
 
+function getLocale() {
+  if (state.lang === 'fr') return 'fr-FR';
+  if (state.lang === 'ar') return 'ar-SA';
+  return 'en-US';
+}
+
 function getGreeting() {
   const h = new Date().getHours();
   if (h < 12) return t('goodMorning');
@@ -165,7 +184,9 @@ function getGreeting() {
   return t('goodEvening');
 }
 
-/* ---------------- Theme, Language & Clock ---------------- */
+/* ==========================================================================
+   THEME, GLOW, LANGUAGE (EN / FR / AR + RTL) & WALLPAPER
+   ========================================================================== */
 
 function applyTheme(theme) {
   state.theme = theme;
@@ -187,25 +208,31 @@ function applyGlow(mode) {
   persist();
 }
 
-function initPointerGlow() {
-  document.querySelectorAll('.widget').forEach((card) => {
-    card.addEventListener('pointermove', (e) => {
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-      card.style.setProperty('--my', `${e.clientY - rect.top}px`);
-    });
-  });
-}
+function applyLanguage() {
+  const lang = ['en', 'fr', 'ar'].includes(state.lang) ? state.lang : 'en';
+  state.lang = lang;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
 
-function applyStaticI18n() {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (key) el.textContent = t(key);
   });
+  document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-ph');
+    if (key) el.setAttribute('placeholder', t(key));
+  });
+
   const langBtn = document.getElementById('langToggleBtn');
-  if (langBtn) langBtn.textContent = state.lang === 'en' ? 'EN · FR' : 'FR · EN';
+  if (langBtn) {
+    langBtn.textContent = lang === 'en' ? 'EN' : lang === 'fr' ? 'FR' : 'عربي';
+  }
+
   updateGreeting();
+  updateClock();
+  updateAccountPillUI();
   renderAmbientSliders();
+  if (tourActive) renderTourStep();
 }
 
 function updateGreeting() {
@@ -217,11 +244,11 @@ function updateGreeting() {
 
 function updateClock() {
   const now = new Date();
-  const locale = state.lang === 'fr' ? 'fr-FR' : 'en-US';
+  const locale = getLocale();
   const clockEl = document.getElementById('liveClock');
   const dateEl = document.getElementById('liveDate');
   if (clockEl) {
-    clockEl.textContent = now.toLocaleTimeString(locale, {
+    clockEl.textContent = now.toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
@@ -237,7 +264,580 @@ function updateClock() {
   }
 }
 
-/* ---------------- Focus / Task Timer Engine ---------------- */
+function applyDesktopWallpaper() {
+  const img = document.getElementById('desktopWallpaperImg');
+  const dim = document.getElementById('desktopWallpaperDim');
+  const wpId = state.profile?.wallpaperPhotoId;
+  const blurPx = Number(state.profile?.wallpaperBlur ?? 4);
+  const dimVal = Number(state.profile?.wallpaperDim ?? 0.42);
+
+  document.documentElement.style.setProperty('--wp-blur', `${blurPx}px`);
+  document.documentElement.style.setProperty('--wp-dim', String(dimVal));
+
+  const photo = wpId ? photos.find((p) => p.id === wpId) : null;
+  if (img) {
+    if (photo && photo.dataUrl) {
+      img.src = photo.dataUrl;
+      img.hidden = false;
+      if (dim) dim.style.opacity = String(dimVal);
+    } else {
+      img.hidden = true;
+      img.removeAttribute('src');
+      if (dim) dim.style.opacity = '0';
+    }
+  }
+}
+
+/* ==========================================================================
+   ROCK-SOLID FLOATING WINDOW MANAGER (DRAG, RESIZE, MAX, MIN, STACK, ARRANGE)
+   ========================================================================== */
+
+function getCanvasRect() {
+  const canvas = document.getElementById('desktopCanvas');
+  const rect = canvas?.getBoundingClientRect();
+  return {
+    width: Math.max(820, rect?.width || window.innerWidth - 20),
+    height: Math.max(520, rect?.height || window.innerHeight - 130),
+  };
+}
+
+function computeDefaultLayout() {
+  const { width: W, height: H } = getCanvasRect();
+  const gap = 10;
+  const topH = Math.max(230, Math.floor((H - gap) * 0.48));
+  const botH = Math.max(230, H - topH - gap);
+  const topLeftW = Math.floor((W - gap) * 0.52);
+  const topRightW = W - topLeftW - gap;
+  const colW = Math.floor((W - gap * 2) / 3);
+  const lastColW = W - colW * 2 - gap * 2;
+
+  return {
+    'win-tasks': { x: 0, y: 0, w: topLeftW, h: topH, z: 10, min: false, max: false },
+    'win-music': { x: topLeftW + gap, y: 0, w: topRightW, h: topH, z: 11, min: false, max: false },
+    'win-notes': { x: 0, y: topH + gap, w: colW, h: botH, z: 12, min: false, max: false },
+    'win-flashcards': { x: colW + gap, y: topH + gap, w: colW, h: botH, z: 13, min: false, max: false },
+    'win-calendar': { x: (colW + gap) * 2, y: topH + gap, w: lastColW, h: botH, z: 14, min: false, max: false },
+    'win-wallpaper': {
+      x: Math.max(20, Math.floor((W - 440) / 2)),
+      y: Math.max(20, Math.floor((H - 380) / 2)),
+      w: 440,
+      h: 380,
+      z: 15,
+      min: true, // Opens from bottom dock so full background shines behind the 5 study windows
+      max: false,
+    },
+  };
+}
+
+function ensureWindowLayout() {
+  const defaults = computeDefaultLayout();
+  if (!state.windowLayout || typeof state.windowLayout !== 'object') {
+    state.windowLayout = defaults;
+    return;
+  }
+  for (const id of BUILTIN_WIN_IDS) {
+    if (!state.windowLayout[id]) {
+      state.windowLayout[id] = defaults[id];
+    }
+  }
+}
+
+function clampRectToCanvas(rect) {
+  const { width: W, height: H } = getCanvasRect();
+  const w = Math.max(260, Math.min(rect.w || 380, W));
+  const h = Math.max(210, Math.min(rect.h || 300, H));
+  const x = Math.max(0, Math.min(rect.x || 0, Math.max(0, W - 120)));
+  const y = Math.max(0, Math.min(rect.y || 0, Math.max(0, H - 60)));
+  return { ...rect, x, y, w, h };
+}
+
+function applyWindowRect(winId) {
+  const el = document.getElementById(winId);
+  if (!el) return;
+  const raw = state.windowLayout?.[winId];
+  if (!raw) return;
+
+  const rect = clampRectToCanvas(raw);
+  state.windowLayout[winId] = rect;
+
+  el.style.left = `${Math.round(rect.x)}px`;
+  el.style.top = `${Math.round(rect.y)}px`;
+  el.style.width = `${Math.round(rect.w)}px`;
+  el.style.height = `${Math.round(rect.h)}px`;
+  el.style.zIndex = String(rect.z || 10);
+
+  el.classList.toggle('minimized', Boolean(rect.min));
+  el.classList.toggle('maximized', Boolean(rect.max));
+
+  const maxBtn = el.querySelector(`[data-win-max="${winId}"]`);
+  if (maxBtn) maxBtn.textContent = rect.max ? '⤡' : '⤢';
+}
+
+function syncDockIndicators() {
+  document.querySelectorAll('[data-dock-win]').forEach((btn) => {
+    const id = btn.dataset.dockWin;
+    const cfg = state.windowLayout?.[id];
+    btn.classList.toggle('active', Boolean(cfg && !cfg.min));
+  });
+}
+
+function focusWindow(winId) {
+  if (!state.windowLayout?.[winId]) return;
+  topZIndex += 1;
+  state.windowLayout[winId].z = topZIndex;
+  document.querySelectorAll('.desk-win').forEach((w) => {
+    w.classList.toggle('focused', w.id === winId);
+  });
+  const el = document.getElementById(winId);
+  if (el) el.style.zIndex = String(topZIndex);
+}
+
+function minimizeWindow(winId) {
+  if (!state.windowLayout?.[winId]) return;
+  state.windowLayout[winId].min = true;
+  state.windowLayout[winId].max = false;
+  applyWindowRect(winId);
+  syncDockIndicators();
+  persist();
+}
+
+function toggleMaximizeWindow(winId) {
+  if (!state.windowLayout?.[winId]) return;
+  const nextMax = !state.windowLayout[winId].max;
+  // Unmaximize any other window cleanly so two maximized windows never fight
+  if (nextMax) {
+    for (const id of Object.keys(state.windowLayout)) {
+      if (id !== winId && state.windowLayout[id]?.max) {
+        state.windowLayout[id].max = false;
+        applyWindowRect(id);
+      }
+    }
+  }
+  state.windowLayout[winId].max = nextMax;
+  state.windowLayout[winId].min = false;
+  focusWindow(winId);
+  applyWindowRect(winId);
+  syncDockIndicators();
+  persist();
+}
+
+function toggleDockWindow(winId) {
+  const cfg = state.windowLayout?.[winId];
+  if (!cfg) return;
+  const el = document.getElementById(winId);
+  const isFocused = el?.classList.contains('focused');
+
+  if (cfg.min) {
+    cfg.min = false;
+    focusWindow(winId);
+  } else if (isFocused && !cfg.max) {
+    cfg.min = true;
+  } else {
+    // If another window is maximized, unmaximize it so the clicked window is visible!
+    for (const id of Object.keys(state.windowLayout)) {
+      if (id !== winId && state.windowLayout[id]?.max) {
+        state.windowLayout[id].max = false;
+        applyWindowRect(id);
+      }
+    }
+    focusWindow(winId);
+  }
+  applyWindowRect(winId);
+  syncDockIndicators();
+  persist();
+}
+
+function tidyAllWindows() {
+  const defaults = computeDefaultLayout();
+  for (const id of BUILTIN_WIN_IDS) {
+    const wasMin = state.windowLayout?.[id]?.min;
+    state.windowLayout[id] = {
+      ...defaults[id],
+      min: id === 'win-wallpaper' ? (wasMin ?? true) : false,
+      max: false,
+    };
+    applyWindowRect(id);
+  }
+  // Cascade any custom windows neatly
+  const { width: W, height: H } = getCanvasRect();
+  (state.customWindows || []).forEach((cw, idx) => {
+    const id = cw.id;
+    state.windowLayout[id] = {
+      x: Math.min(W - 340, 40 + idx * 34),
+      y: Math.min(H - 280, 40 + idx * 34),
+      w: 340,
+      h: 270,
+      z: ++topZIndex,
+      min: false,
+      max: false,
+    };
+    applyWindowRect(id);
+  });
+  syncDockIndicators();
+  persist();
+  showToast(t('resetLayoutToast'));
+}
+
+function bindWindowInteractions(winEl) {
+  const winId = winEl.id;
+  if (!winId || winEl.dataset.wmBound === '1') return;
+  winEl.dataset.wmBound = '1';
+
+  // Pointer glow spotlight
+  winEl.addEventListener('pointermove', (e) => {
+    const r = winEl.getBoundingClientRect();
+    winEl.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    winEl.style.setProperty('--my', `${e.clientY - r.top}px`);
+  });
+
+  // Bring to front on pointerdown
+  winEl.addEventListener('pointerdown', () => focusWindow(winId));
+
+  // Dragging by header (never triggers when clicking buttons/inputs inside header!)
+  const head = winEl.querySelector('[data-drag-handle]');
+  head?.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button, input, select, a, .segmented')) return;
+    const cfg = state.windowLayout?.[winId];
+    if (!cfg || cfg.max) return;
+
+    e.preventDefault();
+    focusWindow(winId);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origX = cfg.x;
+    const origY = cfg.y;
+    document.body.classList.add('is-dragging-win');
+
+    const onMove = (ev) => {
+      const { width: W, height: H } = getCanvasRect();
+      cfg.x = Math.max(0, Math.min(origX + (ev.clientX - startX), Math.max(0, W - 120)));
+      cfg.y = Math.max(0, Math.min(origY + (ev.clientY - startY), Math.max(0, H - 56)));
+      winEl.style.left = `${Math.round(cfg.x)}px`;
+      winEl.style.top = `${Math.round(cfg.y)}px`;
+    };
+
+    const onUp = () => {
+      document.body.classList.remove('is-dragging-win');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      persist();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  // Double-click titlebar to maximize/restore
+  head?.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button, input, select, .segmented')) return;
+    toggleMaximizeWindow(winId);
+  });
+
+  // Resize handle (bottom-right corner)
+  const resizer = winEl.querySelector('[data-resize-handle]');
+  resizer?.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const cfg = state.windowLayout?.[winId];
+    if (!cfg || cfg.max) return;
+    e.preventDefault();
+    e.stopPropagation();
+    focusWindow(winId);
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origW = cfg.w;
+    const origH = cfg.h;
+    document.body.classList.add('is-dragging-win');
+
+    const onMove = (ev) => {
+      const { width: W, height: H } = getCanvasRect();
+      cfg.w = Math.max(260, Math.min(origW + (ev.clientX - startX), W - cfg.x));
+      cfg.h = Math.max(210, Math.min(origH + (ev.clientY - startY), H - cfg.y));
+      winEl.style.width = `${Math.round(cfg.w)}px`;
+      winEl.style.height = `${Math.round(cfg.h)}px`;
+    };
+
+    const onUp = () => {
+      document.body.classList.remove('is-dragging-win');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      persist();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  // Minimize & Maximize buttons
+  winEl.querySelector(`[data-win-min="${winId}"]`)?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    minimizeWindow(winId);
+  });
+  winEl.querySelector(`[data-win-max="${winId}"]`)?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleMaximizeWindow(winId);
+  });
+}
+
+function applyAllWindowRects() {
+  ensureWindowLayout();
+  document.querySelectorAll('.desk-win').forEach((el) => {
+    bindWindowInteractions(el);
+    applyWindowRect(el.id);
+  });
+  syncDockIndicators();
+}
+
+/* ==========================================================================
+   CUSTOM USER WINDOWS ("MAKE YOUR OWN")
+   ========================================================================== */
+
+function getCustomWinIcon(type) {
+  if (type === 'checklist') return '☑️';
+  if (type === 'countdown') return '🎯';
+  if (type === 'embed') return '🌐';
+  return '📌';
+}
+
+function renderCustomWindows() {
+  const host = document.getElementById('customWindowsHost');
+  const dockGroup = document.getElementById('dockCustomGroup');
+  if (!host || !dockGroup) return;
+
+  const list = state.customWindows || [];
+  host.innerHTML = '';
+  dockGroup.innerHTML = '';
+
+  list.forEach((cw) => {
+    // Ensure layout exists
+    if (!state.windowLayout[cw.id]) {
+      const { width: W, height: H } = getCanvasRect();
+      state.windowLayout[cw.id] = {
+        x: Math.max(24, Math.floor((W - 340) / 2)),
+        y: Math.max(24, Math.floor((H - 280) / 2)),
+        w: 340,
+        h: 270,
+        z: ++topZIndex,
+        min: false,
+        max: false,
+      };
+    }
+
+    const icon = getCustomWinIcon(cw.type);
+    const sec = document.createElement('section');
+    sec.className = 'desk-win';
+    sec.id = cw.id;
+    sec.dataset.winId = cw.id;
+    sec.dataset.accent = cw.accent || 'accent';
+
+    sec.innerHTML = `
+      <div class="win-head" data-drag-handle>
+        <div class="win-title-wrap">
+          <span class="win-icon">${icon}</span>
+          <h2>${escapeHtml(cw.title)}</h2>
+        </div>
+        <div class="win-controls">
+          <button class="win-btn" data-win-min="${cw.id}" type="button" title="Minimize">−</button>
+          <button class="win-btn" data-win-max="${cw.id}" type="button" title="Maximize">⤢</button>
+          <button class="win-btn danger" data-del-custom="${cw.id}" type="button" title="${escapeHtml(t('delete'))}">✕</button>
+        </div>
+      </div>
+      <div class="win-body" id="body-${cw.id}"></div>
+      <div class="win-resize-handle" data-resize-handle="${cw.id}"></div>
+    `;
+
+    host.appendChild(sec);
+    bindWindowInteractions(sec);
+    applyWindowRect(cw.id);
+    renderCustomWindowBody(cw);
+
+    sec.querySelector(`[data-del-custom="${cw.id}"]`)?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.customWindows = state.customWindows.filter((x) => x.id !== cw.id);
+      delete state.windowLayout[cw.id];
+      persist();
+      renderCustomWindows();
+      showToast('Window removed');
+    });
+
+    // Dock button for this custom window
+    const dockBtn = document.createElement('button');
+    dockBtn.className = 'dock-item';
+    dockBtn.type = 'button';
+    dockBtn.dataset.dockWin = cw.id;
+    dockBtn.innerHTML = `<span>${icon}</span><small>${escapeHtml(cw.title.slice(0, 14))}</small>`;
+    dockBtn.addEventListener('click', () => toggleDockWindow(cw.id));
+    dockGroup.appendChild(dockBtn);
+  });
+
+  syncDockIndicators();
+}
+
+function renderCustomWindowBody(cw) {
+  const body = document.getElementById(`body-${cw.id}`);
+  if (!body) return;
+
+  if (cw.type === 'note') {
+    body.innerHTML = `
+      <textarea class="note-textarea" placeholder="Write anything here...">${escapeHtml(cw.content || '')}</textarea>
+    `;
+    body.querySelector('textarea')?.addEventListener('input', (e) => {
+      cw.content = e.target.value;
+      persist();
+    });
+  } else if (cw.type === 'checklist') {
+    const items = Array.isArray(cw.items) ? cw.items : [];
+    body.innerHTML = `
+      <form class="inline-form" data-cw-add-item>
+        <input type="text" name="text" placeholder="Add item..." required />
+        <button class="btn primary xs" type="submit">＋</button>
+      </form>
+      <div class="task-scroll-list">
+        ${
+          items.length
+            ? items.map((it) => `
+              <div class="task-row ${it.done ? 'done' : ''}">
+                <button class="task-check ${it.done ? 'checked' : ''}" type="button" data-ci-toggle="${it.id}">${it.done ? '✓' : ''}</button>
+                <div class="task-row-title">${escapeHtml(it.text)}</div>
+                <button class="win-btn" type="button" data-ci-del="${it.id}">✕</button>
+              </div>
+            `).join('')
+            : `<div class="empty-mini">Add items to your checklist</div>`
+        }
+      </div>
+    `;
+    body.querySelector('[data-cw-add-item]')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = String(new FormData(e.target).get('text') || '').trim();
+      if (!text) return;
+      cw.items = cw.items || [];
+      cw.items.push({ id: uid('ci'), text, done: false });
+      persist();
+      renderCustomWindowBody(cw);
+    });
+    body.querySelectorAll('[data-ci-toggle]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const it = (cw.items || []).find((x) => x.id === b.dataset.ciToggle);
+        if (it) {
+          it.done = !it.done;
+          persist();
+          renderCustomWindowBody(cw);
+        }
+      });
+    });
+    body.querySelectorAll('[data-ci-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        cw.items = (cw.items || []).filter((x) => x.id !== b.dataset.ciDel);
+        persist();
+        renderCustomWindowBody(cw);
+      });
+    });
+  } else if (cw.type === 'countdown') {
+    const target = cw.targetDate || addDaysISO(14);
+    const diffMs = new Date(`${target}T09:00:00`).getTime() - Date.now();
+    const days = Math.max(0, Math.ceil(diffMs / 86400000));
+    body.innerHTML = `
+      <div class="custom-countdown-box">
+        <div class="countdown-big">${days}d</div>
+        <div style="font-weight:700;font-size:0.92rem;">${escapeHtml(cw.title)}</div>
+        <div class="muted">${escapeHtml(target)}</div>
+      </div>
+      <div class="inline-form">
+        <input type="date" value="${escapeHtml(target)}" data-cw-date />
+      </div>
+    `;
+    body.querySelector('[data-cw-date]')?.addEventListener('change', (e) => {
+      cw.targetDate = e.target.value;
+      persist();
+      renderCustomWindowBody(cw);
+    });
+  } else if (cw.type === 'embed') {
+    const rawUrl = cw.embedUrl || '';
+    const parsedMusic = parseMusicUrl(rawUrl);
+    const safeSrc = parsedMusic?.embedUrl || (rawUrl.startsWith('https://') ? rawUrl : '');
+    body.innerHTML = `
+      <form class="inline-form" data-cw-url-form>
+        <input type="text" name="url" value="${escapeHtml(rawUrl)}" placeholder="https://..." />
+        <button class="btn primary xs" type="submit">Go</button>
+      </form>
+      <div class="embed-shell" style="min-height:150px;">
+        ${
+          safeSrc
+            ? `<iframe src="${escapeHtml(safeSrc)}" title="${escapeHtml(cw.title)}" allow="autoplay; clipboard-write; encrypted-media; fullscreen" allowfullscreen></iframe>`
+            : `<div class="empty-mini" style="margin:20px;">Paste an https:// embed URL above</div>`
+        }
+      </div>
+    `;
+    body.querySelector('[data-cw-url-form]')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      cw.embedUrl = String(new FormData(e.target).get('url') || '').trim();
+      persist();
+      renderCustomWindowBody(cw);
+    });
+  }
+}
+
+function initCreateWindowModal() {
+  const modal = document.getElementById('createWinModal');
+  const typeSelect = document.getElementById('customWinTypeSelect');
+  const dateField = document.getElementById('customWinDateField');
+  const embedField = document.getElementById('customWinEmbedField');
+
+  const syncFields = () => {
+    const v = typeSelect?.value || 'note';
+    if (dateField) dateField.hidden = v !== 'countdown';
+    if (embedField) embedField.hidden = v !== 'embed';
+  };
+
+  typeSelect?.addEventListener('change', syncFields);
+
+  const open = () => {
+    syncFields();
+    if (modal) modal.hidden = false;
+  };
+  const close = () => {
+    if (modal) modal.hidden = true;
+  };
+
+  document.getElementById('dockNewWinBtn')?.addEventListener('click', open);
+  document.getElementById('createWinCloseBtn')?.addEventListener('click', close);
+  modal?.addEventListener('click', (e) => {
+    if (e.target === modal) close();
+  });
+
+  document.getElementById('createWinForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const title = String(fd.get('title') || '').trim();
+    const type = String(fd.get('type') || 'note');
+    if (!title) return;
+
+    const newWin = {
+      id: uid('cwin'),
+      title,
+      type,
+      accent: String(fd.get('accent') || 'accent'),
+      content: '',
+      items: [],
+      targetDate: String(fd.get('targetDate') || addDaysISO(14)),
+      embedUrl: String(fd.get('embedUrl') || '').trim(),
+    };
+
+    state.customWindows = state.customWindows || [];
+    state.customWindows.push(newWin);
+    persist();
+    e.target.reset();
+    close();
+    renderCustomWindows();
+    focusWindow(newWin.id);
+    showToast(`✨ ${title}`);
+  });
+}
+
+/* ==========================================================================
+   FOCUS / TASK TIMER ENGINE
+   ========================================================================== */
 
 function updateTimerUI() {
   const clockText = formatMMSS(timer.remainingSec);
@@ -250,7 +850,7 @@ function updateTimerUI() {
   if (topLabel) topLabel.textContent = timer.label || t('focusSession');
   if (topDot) topDot.classList.toggle('running', timer.running);
   if (topToggle) topToggle.textContent = timer.running ? '❚❚' : '▶';
-  document.querySelector('.topbar-focus-bar')?.classList.toggle('is-running', timer.running);
+  document.getElementById('topbarFocusBar')?.classList.toggle('is-running', timer.running);
 
   if (timer.taskId) {
     const badge = document.querySelector(`[data-task-countdown="${timer.taskId}"]`);
@@ -275,7 +875,7 @@ function startTimer() {
       timer.remainingSec = 0;
       pauseTimer();
       ambientMixer.playChime();
-      showToast(state.lang === 'fr' ? 'Session terminée ! 🎉' : 'Focus session complete! 🎉');
+      showToast('🎉 Focus session complete!');
       persist();
       renderTasksWidget();
     }
@@ -330,29 +930,8 @@ function startFocusForTask(taskId) {
   renderTasksWidget();
 }
 
-/* ---------------- Widget Expand / Collapse ---------------- */
-
-function toggleExpandWidget(widgetId) {
-  const backdrop = document.getElementById('expandBackdrop');
-  if (expandedWidgetId === widgetId) {
-    document.getElementById(widgetId)?.classList.remove('expanded');
-    expandedWidgetId = null;
-    if (backdrop) backdrop.hidden = true;
-    return;
-  }
-  if (expandedWidgetId) {
-    document.getElementById(expandedWidgetId)?.classList.remove('expanded');
-  }
-  const target = document.getElementById(widgetId);
-  if (target) {
-    target.classList.add('expanded');
-    expandedWidgetId = widgetId;
-    if (backdrop) backdrop.hidden = false;
-  }
-}
-
 /* ==========================================================================
-   WIDGET 1: YOUR PHOTO CORNER
+   WINDOW 1: DESKTOP BACKGROUND WALLPAPER (YOUR PHOTO -> FULL-SCREEN BACKGROUND)
    ========================================================================== */
 
 function readImageAsDataUrl(file) {
@@ -364,27 +943,27 @@ function readImageAsDataUrl(file) {
   });
 }
 
-async function handlePhotoUpload(file) {
+async function handleWallpaperUpload(file) {
   if (!file) return;
-  const caption = file.name.replace(/\.[^.]+$/, '') || 'My Study Photo';
+  const caption = file.name.replace(/\.[^.]+$/, '') || 'My Background';
   try {
     if (currentAccount?.isCloud) {
       if (file.size > 5 * 1024 * 1024) {
-        showToast('Photo must be under 5 MB for cloud storage.');
+        showToast('Photo must be under 5 MB.');
         return;
       }
-      showToast('Uploading photo to cloud...');
-      const cloudRecord = await uploadCloudPhoto(currentAccount.id, file, {
+      showToast('Uploading background to cloud...');
+      const cloudRec = await uploadCloudPhoto(currentAccount.id, file, {
         caption,
         date: getTodayISO(),
         style: 'polaroid',
       });
-      photos.unshift(cloudRecord);
-      activePhotoIndex = 0;
-      state.profile.deskPhotoId = cloudRecord.id;
+      photos.unshift(cloudRec);
+      state.profile.wallpaperPhotoId = cloudRec.id;
+      applyDesktopWallpaper();
       persist();
-      showToast('Photo synced to your cloud desk! ☁️');
-      renderPhotoWidget();
+      renderWallpaperWidget();
+      showToast('Background updated & synced ☁️');
       return;
     }
 
@@ -400,199 +979,145 @@ async function handlePhotoUpload(file) {
     };
     await savePhotoRecord(record);
     photos.unshift(record);
-    activePhotoIndex = 0;
-    state.profile.deskPhotoId = record.id;
+    state.profile.wallpaperPhotoId = record.id;
+    applyDesktopWallpaper();
     persist();
-    showToast('Photo added to your desk!');
-    renderPhotoWidget();
+    renderWallpaperWidget();
+    showToast('Background screen updated!');
   } catch (err) {
-    showToast(err.message || 'Could not upload that image.');
+    showToast(err.message || 'Could not load image.');
   }
 }
 
-function renderPhotoWidget() {
-  const el = document.getElementById('photoWidgetBody');
+function renderWallpaperWidget() {
+  const el = document.getElementById('wallpaperWidgetBody');
   if (!el) return;
 
-  if (photos.length > 0) {
-    activePhotoIndex = ((activePhotoIndex % photos.length) + photos.length) % photos.length;
-  } else {
-    activePhotoIndex = 0;
-  }
-  const current = photos[activePhotoIndex] || null;
+  const activeId = state.profile?.wallpaperPhotoId || '';
+  const dimPct = Math.round((state.profile?.wallpaperDim ?? 0.42) * 100);
+  const blurPx = Number(state.profile?.wallpaperBlur ?? 4);
 
   el.innerHTML = `
-    ${
-      current
-        ? `
-          <div class="photo-desk-frame" id="photoDropTarget">
-            <div class="photo-desk-img-wrap ${current.style === 'arch' ? 'arch' : ''}" id="openActivePhoto">
-              <img src="${current.dataUrl}" alt="${escapeHtml(current.caption)}" />
-              ${
-                photos.length > 1
-                  ? `<div class="photo-nav-overlay">
-                       <button class="photo-nav-btn" type="button" id="photoPrevBtn" title="Prev">‹</button>
-                       <button class="photo-nav-btn" type="button" id="photoNextBtn" title="Next">›</button>
-                     </div>`
-                  : ''
-              }
-            </div>
-            <div class="photo-desk-caption">
-              <strong>${escapeHtml(current.caption)}</strong>
-              <button class="btn ghost xs" type="button" id="toggleFrameStyleBtn" title="Switch Polaroid / Arch">
-                ${current.style === 'arch' ? 'Arch' : 'Polaroid'}
-              </button>
-            </div>
-          </div>
-        `
-        : `<div class="empty-mini">Drop or upload your photo</div>`
-    }
+    <div class="wp-upload-zone" id="wpUploadZone">
+      <div style="font-size:1.3rem;">🖼️</div>
+      <strong style="font-size:0.83rem;">${escapeHtml(t('uploadWallpaper'))}</strong>
+      <div class="muted" style="font-size:0.71rem;margin-top:2px;">Click or drop JPG / PNG / WEBP</div>
+    </div>
 
-    <div class="photo-thumbs-strip">
-      <button class="photo-upload-tile" type="button" id="inlinePhotoUploadBtn">📷 + Photo</button>
-      ${photos.map((p, idx) => `
-        <button class="photo-thumb ${idx === activePhotoIndex ? 'active' : ''}" type="button" data-pick-photo="${idx}" title="${escapeHtml(p.caption)}">
+    <div class="wp-sliders">
+      <div class="wp-slider-box">
+        <div style="display:flex;justify-content:space-between;">
+          <span>${escapeHtml(t('bgDimLabel'))}</span>
+          <strong id="wpDimVal">${dimPct}%</strong>
+        </div>
+        <input type="range" id="wpDimSlider" min="0" max="80" value="${dimPct}" />
+      </div>
+      <div class="wp-slider-box">
+        <div style="display:flex;justify-content:space-between;">
+          <span>${escapeHtml(t('bgBlurLabel'))}</span>
+          <strong id="wpBlurVal">${blurPx}px</strong>
+        </div>
+        <input type="range" id="wpBlurSlider" min="0" max="18" value="${blurPx}" />
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="muted">${photos.length} wallpapers</span>
+      <button class="btn ghost xs" type="button" id="wpClearBtn">${escapeHtml(t('bgClearBtn'))}</button>
+    </div>
+
+    <div class="wp-grid">
+      ${photos.map((p) => `
+        <button class="wp-tile ${p.id === activeId ? 'active' : ''}" type="button" data-pick-wp="${p.id}" title="${escapeHtml(p.caption)}">
           <img src="${p.dataUrl}" alt="${escapeHtml(p.caption)}" />
+          ${
+            photos.length > 1 && !p.id.includes('starter')
+              ? `<span class="wp-tile-del" data-del-wp="${p.id}" title="${escapeHtml(t('delete'))}">✕</span>`
+              : ''
+          }
         </button>
       `).join('')}
     </div>
 
-    <form class="profile-mini-bar" id="miniProfileForm">
-      <input type="text" name="name" value="${escapeHtml(state.profile.name)}" placeholder="Your name..." />
-      <button class="btn secondary xs" type="submit">OK</button>
+    <form class="inline-form" id="miniProfileForm" style="margin-top:auto;">
+      <input type="text" name="name" value="${escapeHtml(state.profile.name)}" placeholder="${escapeHtml(t('yourNamePh'))}" />
+      <button class="btn secondary sm" type="submit">OK</button>
     </form>
   `;
 
-  el.querySelector('#inlinePhotoUploadBtn')?.addEventListener('click', () => {
-    document.getElementById('globalPhotoInput')?.click();
+  const zone = el.querySelector('#wpUploadZone');
+  zone?.addEventListener('click', () => document.getElementById('globalPhotoInput')?.click());
+  zone?.addEventListener('dragover', (e) => { e.preventDefault(); zone.style.borderColor = 'var(--accent)'; });
+  zone?.addEventListener('dragleave', () => { zone.style.borderColor = ''; });
+  zone?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.style.borderColor = '';
+    if (e.dataTransfer.files?.[0]) handleWallpaperUpload(e.dataTransfer.files[0]);
   });
 
-  el.querySelector('#photoPrevBtn')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    activePhotoIndex -= 1;
-    renderPhotoWidget();
+  el.querySelector('#wpDimSlider')?.addEventListener('input', (e) => {
+    const pct = Number(e.target.value);
+    state.profile.wallpaperDim = pct / 100;
+    const lbl = el.querySelector('#wpDimVal');
+    if (lbl) lbl.textContent = `${pct}%`;
+    applyDesktopWallpaper();
+    persist();
   });
 
-  el.querySelector('#photoNextBtn')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    activePhotoIndex += 1;
-    renderPhotoWidget();
+  el.querySelector('#wpBlurSlider')?.addEventListener('input', (e) => {
+    const px = Number(e.target.value);
+    state.profile.wallpaperBlur = px;
+    const lbl = el.querySelector('#wpBlurVal');
+    if (lbl) lbl.textContent = `${px}px`;
+    applyDesktopWallpaper();
+    persist();
   });
 
-  el.querySelector('#openActivePhoto')?.addEventListener('click', () => {
-    if (current) openLightbox(current.id);
+  el.querySelector('#wpClearBtn')?.addEventListener('click', () => {
+    state.profile.wallpaperPhotoId = null;
+    applyDesktopWallpaper();
+    persist();
+    renderWallpaperWidget();
   });
 
-  el.querySelector('#toggleFrameStyleBtn')?.addEventListener('click', async () => {
-    if (!current) return;
-    current.style = current.style === 'arch' ? 'polaroid' : 'arch';
-    if (current.isCloud) {
-      try {
-        await updateCloudPhotoStyle(current.id, current.style);
-      } catch (err) {
-        console.warn('Could not update cloud photo style:', err);
-      }
-    } else {
-      await savePhotoRecord(current);
-    }
-    renderPhotoWidget();
-  });
-
-  el.querySelectorAll('[data-pick-photo]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activePhotoIndex = Number(btn.dataset.pickPhoto);
-      state.profile.deskPhotoId = photos[activePhotoIndex]?.id;
+  el.querySelectorAll('[data-pick-wp]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      if (e.target.closest('[data-del-wp]')) return;
+      state.profile.wallpaperPhotoId = btn.dataset.pickWp;
+      applyDesktopWallpaper();
       persist();
-      renderPhotoWidget();
+      renderWallpaperWidget();
     });
   });
 
-  const dropTarget = el.querySelector('#photoDropTarget');
-  dropTarget?.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropTarget.style.outline = '2px dashed var(--accent)';
-  });
-  dropTarget?.addEventListener('dragleave', () => {
-    dropTarget.style.outline = '';
-  });
-  dropTarget?.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropTarget.style.outline = '';
-    if (e.dataTransfer.files?.[0]) handlePhotoUpload(e.dataTransfer.files[0]);
+  el.querySelectorAll('[data-del-wp]').forEach((btn) => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.delWp;
+      const target = photos.find((x) => x.id === id);
+      if (target?.isCloud) await deleteCloudPhoto(target);
+      else await deletePhotoRecord(id);
+      photos = photos.filter((x) => x.id !== id);
+      if (state.profile.wallpaperPhotoId === id) {
+        state.profile.wallpaperPhotoId = photos[0]?.id || null;
+        applyDesktopWallpaper();
+      }
+      persist();
+      renderWallpaperWidget();
+    });
   });
 
   el.querySelector('#miniProfileForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    state.profile.name = String(fd.get('name') || '').trim() || 'Study Desk';
+    state.profile.name = String(new FormData(e.target).get('name') || '').trim() || 'Study Desk';
     persist();
     updateGreeting();
-    showToast('Name updated!');
-  });
-}
-
-function openLightbox(photoId) {
-  const photo = photos.find((p) => p.id === photoId) || photos[0];
-  if (!photo) return;
-  activeLightboxPhotoId = photo.id;
-  document.getElementById('lightboxImg').src = photo.dataUrl;
-  document.getElementById('lightboxTitle').textContent = photo.caption;
-  document.getElementById('lightboxDate').textContent = photo.date || '';
-  document.getElementById('photoLightbox').hidden = false;
-}
-
-function initLightbox() {
-  const lb = document.getElementById('photoLightbox');
-  const close = () => {
-    lb.hidden = true;
-    activeLightboxPhotoId = null;
-  };
-  document.getElementById('lightboxClose')?.addEventListener('click', close);
-  lb?.addEventListener('click', (e) => {
-    if (e.target === lb) close();
-  });
-
-  document.getElementById('lightboxSetDeskBtn')?.addEventListener('click', () => {
-    const idx = photos.findIndex((p) => p.id === activeLightboxPhotoId);
-    if (idx >= 0) {
-      activePhotoIndex = idx;
-      state.profile.deskPhotoId = activeLightboxPhotoId;
-      persist();
-      renderPhotoWidget();
-      showToast('Pinned to desk!');
-    }
-    close();
-  });
-
-  document.getElementById('lightboxDeleteBtn')?.addEventListener('click', async () => {
-    if (!activeLightboxPhotoId) return;
-    if (photos.length <= 1) {
-      showToast('Keep at least one photo.');
-      return;
-    }
-    const target = photos.find((p) => p.id === activeLightboxPhotoId);
-    if (target?.isCloud) {
-      try {
-        await deleteCloudPhoto(target);
-      } catch (err) {
-        showToast(err.message || 'Could not delete cloud photo.');
-        return;
-      }
-    } else {
-      await deletePhotoRecord(activeLightboxPhotoId);
-    }
-    photos = photos.filter((p) => p.id !== activeLightboxPhotoId);
-    activePhotoIndex = 0;
-    state.profile.deskPhotoId = photos[0]?.id;
-    persist();
-    renderPhotoWidget();
-    showToast('Photo deleted');
-    close();
+    showToast('Name saved!');
   });
 }
 
 /* ==========================================================================
-   WIDGET 2: TÂCHES WITH TIME
+   WINDOW 2: TIMED TASKS
    ========================================================================== */
 
 function renderTasksWidget() {
@@ -635,7 +1160,7 @@ function renderTasksWidget() {
 
     <div class="task-budget-row">
       <span>${escapeHtml(t('plannedTime'))}: <strong>${formatDuration(plannedMin)}</strong></span>
-      <span>Logged: <strong>${formatDuration(trackedMin)}</strong></span>
+      <span>${escapeHtml(t('loggedTime'))}: <strong>${formatDuration(trackedMin)}</strong></span>
       <span>${escapeHtml(t('completed'))}: <strong>${doneCount}/${list.length}</strong></span>
     </div>
 
@@ -662,7 +1187,7 @@ function renderTasksWidget() {
                     <button class="btn ${isActive && timer.running ? 'primary' : 'secondary'} xs" type="button" data-tk-focus="${tk.id}">
                       ${isActive && timer.running ? '❚❚' : '▶'} ${escapeHtml(t('startFocus'))}
                     </button>
-                    <button class="icon-btn-xs" type="button" data-tk-del="${tk.id}" title="${escapeHtml(t('delete'))}">✕</button>
+                    <button class="win-btn" type="button" data-tk-del="${tk.id}" title="${escapeHtml(t('delete'))}">✕</button>
                   </div>
                 </div>`;
             }).join('')
@@ -688,7 +1213,6 @@ function renderTasksWidget() {
       elapsedSec: 0,
     });
     persist();
-    showToast('Task added!');
     renderTasksWidget();
     renderCalendarWidget();
   });
@@ -726,7 +1250,7 @@ function renderTasksWidget() {
 }
 
 /* ==========================================================================
-   WIDGET 3: MUSIC LOUNGE (YOUTUBE + SPOTIFY + AMBIENT)
+   WINDOW 3: MUSIC (YOUTUBE + SPOTIFY + AMBIENT)
    ========================================================================== */
 
 function loadMusicIntoPlayer(source, embedUrl, title) {
@@ -769,7 +1293,6 @@ function renderMusicPresets() {
       const preset = list.find((p) => p.id === btn.dataset.presetId);
       if (preset) {
         loadMusicIntoPlayer(state.music.source, preset.embedUrl, preset.title);
-        showToast(`Loaded: ${preset.title}`);
       }
     });
   });
@@ -778,13 +1301,19 @@ function renderMusicPresets() {
 function renderAmbientSliders() {
   const container = document.getElementById('ambientSliders');
   if (!container) return;
+  const labels = {
+    en: { rain: 'Rain', brown: 'Brown', fire: 'Fire', wind: 'Wind' },
+    fr: { rain: 'Pluie', brown: 'Brun', fire: 'Feu', wind: 'Vent' },
+    ar: { rain: 'مطر', brown: 'هدوء', fire: 'مدفأة', wind: 'نسيم' },
+  };
+  const map = labels[state.lang] || labels.en;
+
   container.innerHTML = AMBIENT_CHANNELS.map((ch) => {
     const val = Math.round((ambientMixer.levels[ch.id] || 0) * 100);
-    const shortName = ch.id === 'rain' ? 'Rain' : ch.id === 'brown' ? 'Brown' : ch.id === 'fire' ? 'Fire' : 'Wind';
     return `
-      <div class="ambient-mini-cell" title="${escapeHtml(state.lang === 'fr' ? ch.labelFr : ch.labelEn)}">
+      <div class="ambient-mini-cell">
         <div class="ambient-mini-top">
-          <span>${ch.icon} ${shortName}</span>
+          <span>${ch.icon} ${map[ch.id] || ch.id}</span>
           <span id="ambVal-${ch.id}">${val}%</span>
         </div>
         <input type="range" min="0" max="100" value="${val}" data-ambient-ch="${ch.id}" />
@@ -829,13 +1358,13 @@ function initMusicWidget() {
 }
 
 /* ==========================================================================
-   WIDGET 4: NOTES
+   WINDOW 4: NOTES
    ========================================================================== */
 
 function createNewNote() {
   const note = {
     id: uid('note'),
-    title: state.lang === 'fr' ? 'Nouvelle note' : 'Untitled Note',
+    title: state.lang === 'ar' ? 'ملاحظة جديدة' : state.lang === 'fr' ? 'Nouvelle note' : 'Untitled Note',
     tag: 'Study',
     pinned: false,
     updatedAt: Date.now(),
@@ -863,7 +1392,7 @@ function renderNotesWidget() {
   el.innerHTML = `
     <div class="notes-tabs-bar">
       ${sorted.map((n) => `
-        <button class="note-tab ${n.id === activeNoteId ? 'active' : ''}" type="button" data-select-note="${n.id}" title="${escapeHtml(n.title)}">
+        <button class="note-tab ${n.id === activeNoteId ? 'active' : ''}" type="button" data-select-note="${n.id}">
           ${n.pinned ? '📌 ' : ''}${escapeHtml(n.title || 'Untitled')}
         </button>
       `).join('')}
@@ -873,31 +1402,27 @@ function renderNotesWidget() {
       activeNote
         ? `
           <div class="note-meta-bar">
-            <input class="note-title-inline" type="text" id="noteTitleInput" value="${escapeHtml(activeNote.title)}" placeholder="Note title..." />
-            <input type="text" id="noteTagInput" value="${escapeHtml(activeNote.tag || '')}" placeholder="Tag" style="width:76px;" />
-            <button class="icon-btn-xs" type="button" id="pinNoteBtn" title="${escapeHtml(t('pin'))}">${activeNote.pinned ? '📌' : '📍'}</button>
-            <button class="icon-btn-xs" type="button" id="exportNoteBtn" title="${escapeHtml(t('exportMd'))}">⬇</button>
-            <button class="icon-btn-xs" type="button" id="deleteNoteBtn" title="${escapeHtml(t('delete'))}">✕</button>
+            <input class="note-title-inline" type="text" id="noteTitleInput" value="${escapeHtml(activeNote.title)}" />
+            <input type="text" id="noteTagInput" value="${escapeHtml(activeNote.tag || '')}" style="width:72px;" />
+            <button class="win-btn" type="button" id="pinNoteBtn" title="${escapeHtml(t('pin'))}">${activeNote.pinned ? '📌' : '📍'}</button>
+            <button class="win-btn" type="button" id="exportNoteBtn" title="${escapeHtml(t('exportMd'))}">⬇</button>
+            <button class="win-btn danger" type="button" id="deleteNoteBtn" title="${escapeHtml(t('delete'))}">✕</button>
           </div>
-
           <div class="note-toolbar">
             <button class="tool-btn" type="button" data-md="h1">H1</button>
             <button class="tool-btn" type="button" data-md="bold">B</button>
             <button class="tool-btn" type="button" data-md="italic">I</button>
-            <button class="tool-btn" type="button" data-md="bullet">• List</button>
-            <button class="tool-btn" type="button" data-md="check">☑ Task</button>
+            <button class="tool-btn" type="button" data-md="bullet">•</button>
+            <button class="tool-btn" type="button" data-md="check">☑</button>
             <button class="tool-btn" type="button" data-md="quote">❝</button>
-            <button class="tool-btn" type="button" data-md="code">&lt;/&gt;</button>
           </div>
-
-          <textarea class="note-textarea" id="noteBodyInput" placeholder="Write your study notes here...">${escapeHtml(activeNote.content)}</textarea>
-
+          <textarea class="note-textarea" id="noteBodyInput">${escapeHtml(activeNote.content)}</textarea>
           <div class="note-status-row">
             <span id="noteWordCount">${words} words</span>
-            <span id="noteSavedStamp">Auto-saved</span>
+            <span id="noteSavedStamp">${escapeHtml(t('saved'))}</span>
           </div>
         `
-        : `<div class="empty-mini">Click "+ New" to create your first note.</div>`
+        : `<div class="empty-mini">+ ${escapeHtml(t('newNote'))}</div>`
     }
   `;
 
@@ -913,7 +1438,6 @@ function renderNotesWidget() {
     const tagInp = el.querySelector('#noteTagInput');
     const bodyInp = el.querySelector('#noteBodyInput');
     const wcEl = el.querySelector('#noteWordCount');
-    const savedEl = el.querySelector('#noteSavedStamp');
 
     const syncNote = () => {
       activeNote.title = titleInp.value;
@@ -923,7 +1447,6 @@ function renderNotesWidget() {
       persist();
       const w = activeNote.content.trim() ? activeNote.content.trim().split(/\s+/).length : 0;
       if (wcEl) wcEl.textContent = `${w} words`;
-      if (savedEl) savedEl.textContent = `Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
       const tab = el.querySelector(`[data-select-note="${activeNote.id}"]`);
       if (tab) tab.textContent = `${activeNote.pinned ? '📌 ' : ''}${activeNote.title || 'Untitled'}`;
     };
@@ -945,7 +1468,6 @@ function renderNotesWidget() {
         else if (type === 'bullet') insert = `\n- ${sel || 'Item'}`;
         else if (type === 'check') insert = `\n- [ ] ${sel || 'Task'}`;
         else if (type === 'quote') insert = `\n> ${sel || 'Quote'}`;
-        else if (type === 'code') insert = `\`${sel || 'code'}\``;
         bodyInp.setRangeText(insert, start, end, 'end');
         bodyInp.focus();
         syncNote();
@@ -966,7 +1488,6 @@ function renderNotesWidget() {
       a.download = `${(activeNote.title || 'note').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.md`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Exported .md');
     });
 
     el.querySelector('#deleteNoteBtn')?.addEventListener('click', () => {
@@ -979,7 +1500,7 @@ function renderNotesWidget() {
 }
 
 /* ==========================================================================
-   WIDGET 5: FLASHCARDS
+   WINDOW 5: FLASHCARDS
    ========================================================================== */
 
 function renderFlashcardsWidget() {
@@ -1023,30 +1544,29 @@ function renderFlashcardsWidget() {
             <div class="flashcard-scene" id="flashcardScene">
               <div class="flashcard-inner ${cardFlipped ? 'flipped' : ''}" id="flashcardInner">
                 <div class="flashcard-face">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div style="display:flex;justify-content:space-between;">
                     <span class="tag accent">${escapeHtml(t('question'))}</span>
                     <span class="tag">${cardIndex + 1}/${deck.cards.length}</span>
                   </div>
                   <div class="flashcard-text">${escapeHtml(card.front)}</div>
-                  <div style="text-align:center;font-size:0.71rem;color:var(--text-muted);">
-                    ${card.hint ? (showHint ? `💡 ${escapeHtml(card.hint)}` : `<button class="btn ghost xs" type="button" id="revealHintBtn">💡 Hint</button>`) : escapeHtml(t('tapToFlip'))}
+                  <div style="text-align:center;font-size:0.7rem;color:var(--text-muted);">
+                    ${card.hint ? (showHint ? `💡 ${escapeHtml(card.hint)}` : `<button class="btn ghost xs" type="button" id="revealHintBtn">💡</button>`) : escapeHtml(t('tapToFlip'))}
                   </div>
                 </div>
                 <div class="flashcard-face flashcard-back">
-                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div style="display:flex;justify-content:space-between;">
                     <span class="tag sage">${escapeHtml(t('answer'))}</span>
                     <span class="tag">${cardIndex + 1}/${deck.cards.length}</span>
                   </div>
                   <div class="flashcard-text">${escapeHtml(card.back)}</div>
-                  <div style="text-align:center;font-size:0.71rem;color:var(--text-muted);">${escapeHtml(t('tapToFlip'))}</div>
+                  <div style="text-align:center;font-size:0.7rem;color:var(--text-muted);">${escapeHtml(t('tapToFlip'))}</div>
                 </div>
               </div>
             </div>
-
             <div class="fc-controls-row">
               <div style="display:flex;gap:4px;">
                 <button class="btn secondary xs" type="button" id="fcPrevBtn">←</button>
-                <button class="btn secondary xs" type="button" id="fcShuffleBtn" title="${escapeHtml(t('shuffle'))}">🔀</button>
+                <button class="btn secondary xs" type="button" id="fcShuffleBtn">🔀</button>
                 <button class="btn secondary xs" type="button" id="fcNextBtn">→</button>
               </div>
               <div style="display:flex;gap:4px;">
@@ -1056,13 +1576,13 @@ function renderFlashcardsWidget() {
               </div>
             </div>
           `
-          : `<div class="empty-mini">No cards yet. Switch to "Edit" to add flashcards.</div>`
+          : `<div class="empty-mini">No cards yet.</div>`
         : `
           <form class="inline-form" id="addCardForm" style="flex-direction:column;align-items:stretch;">
-            <input type="text" name="front" placeholder="${escapeHtml(t('question'))} (Front)" required />
-            <input type="text" name="back" placeholder="${escapeHtml(t('answer'))} (Back)" required />
+            <input type="text" name="front" placeholder="${escapeHtml(t('question'))}" required />
+            <input type="text" name="back" placeholder="${escapeHtml(t('answer'))}" required />
             <div class="inline-form">
-              <input type="text" name="hint" placeholder="Optional hint..." />
+              <input type="text" name="hint" placeholder="Hint..." />
               <button class="btn primary xs" type="submit">+ ${escapeHtml(t('addCard'))}</button>
             </div>
           </form>
@@ -1075,9 +1595,9 @@ function renderFlashcardsWidget() {
                       <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.front)}</strong>
                       <span class="muted" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.back)}</span>
                     </div>
-                    <button class="icon-btn-xs" type="button" data-del-card="${c.id}">✕</button>
+                    <button class="win-btn" type="button" data-del-card="${c.id}">✕</button>
                   </div>`).join('')
-                : `<div class="empty-mini">Add your first card above.</div>`
+                : `<div class="empty-mini">Add cards above</div>`
             }
           </div>
         `
@@ -1093,7 +1613,7 @@ function renderFlashcardsWidget() {
   });
 
   el.querySelector('#quickNewDeckBtn')?.addEventListener('click', () => {
-    const name = window.prompt(state.lang === 'fr' ? 'Nom du nouveau paquet :' : 'New flashcard deck name:');
+    const name = window.prompt('Deck name:');
     if (!name || !name.trim()) return;
     const nd = { id: uid('deck'), name: name.trim(), subject: 'Study', cards: [] };
     state.decks.push(nd);
@@ -1136,9 +1656,7 @@ function renderFlashcardsWidget() {
     }
     cardIndex = 0;
     cardFlipped = false;
-    showHint = false;
     persist();
-    showToast('Shuffled!');
     renderFlashcardsWidget();
   });
 
@@ -1161,15 +1679,8 @@ function renderFlashcardsWidget() {
     const front = String(fd.get('front') || '').trim();
     const back = String(fd.get('back') || '').trim();
     if (!front || !back) return;
-    deck.cards.push({
-      id: uid('card'),
-      front,
-      back,
-      hint: String(fd.get('hint') || '').trim(),
-      mastery: 'new',
-    });
+    deck.cards.push({ id: uid('card'), front, back, hint: String(fd.get('hint') || '').trim(), mastery: 'new' });
     persist();
-    showToast('Card added!');
     renderFlashcardsWidget();
   });
 
@@ -1184,22 +1695,25 @@ function renderFlashcardsWidget() {
 }
 
 /* ==========================================================================
-   WIDGET 6: CALENDRIER / CALENDAR
+   WINDOW 6: CALENDAR
    ========================================================================== */
 
 function renderCalendarWidget() {
   const el = document.getElementById('calendarWidgetBody');
   if (!el) return;
 
-  const locale = state.lang === 'fr' ? 'fr-FR' : 'en-US';
+  const locale = getLocale();
   const todayISO = getTodayISO();
   const monthLabel = new Date(calYear, calMonth, 1).toLocaleDateString(locale, {
     month: 'long',
     year: 'numeric',
   });
-  const weekdays = state.lang === 'fr'
-    ? ['L', 'M', 'M', 'J', 'V', 'S', 'D']
-    : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const weekdays =
+    state.lang === 'ar'
+      ? ['ن', 'ث', 'ر', 'خ', 'ج', 'س', 'ح']
+      : state.lang === 'fr'
+        ? ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+        : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
   const firstDay = new Date(calYear, calMonth, 1);
   const startOffset = (firstDay.getDay() + 6) % 7;
@@ -1240,11 +1754,7 @@ function renderCalendarWidget() {
       <span>${escapeHtml(monthLabel)}</span>
       <span class="tag accent">${escapeHtml(selectedCalDate)}</span>
     </div>
-
-    <div class="cal-weekdays">
-      ${weekdays.map((w) => `<div>${w}</div>`).join('')}
-    </div>
-
+    <div class="cal-weekdays">${weekdays.map((w) => `<div>${w}</div>`).join('')}</div>
     <div class="cal-grid">
       ${cells.map((c) => {
         const dots = [
@@ -1258,7 +1768,6 @@ function renderCalendarWidget() {
           </button>`;
       }).join('')}
     </div>
-
     <form class="cal-add-row" id="addEventForm">
       <input type="text" name="title" placeholder="${escapeHtml(t('eventTitlePh'))}" required />
       <input type="time" name="time" value="10:00" />
@@ -1270,7 +1779,6 @@ function renderCalendarWidget() {
       </select>
       <button class="btn primary xs" type="submit">＋</button>
     </form>
-
     <div class="cal-agenda">
       ${selEvents.map((ev) => `
         <div class="cal-agenda-item">
@@ -1279,7 +1787,7 @@ function renderCalendarWidget() {
           </div>
           <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
             <span class="tag ${ev.category === 'exam' ? 'danger' : ev.category === 'deadline' ? 'amber' : 'sage'}">${escapeHtml(t(ev.category))}</span>
-            <button class="icon-btn-xs" type="button" data-del-event="${ev.id}">✕</button>
+            <button class="win-btn" type="button" data-del-event="${ev.id}">✕</button>
           </div>
         </div>
       `).join('')}
@@ -1324,25 +1832,97 @@ function renderCalendarWidget() {
       notes: '',
     });
     persist();
-    showToast('Saved to Calendar!');
     renderCalendarWidget();
   });
 }
 
 /* ==========================================================================
-   ACCOUNT AUTHENTICATION, SWITCHING & BACKUP SYNC
+   STEP-BY-STEP INTERACTIVE TUTORIAL (EN / FR / AR)
+   ========================================================================== */
+
+function startTour(step = 0) {
+  tourStepIdx = step;
+  tourActive = true;
+  document.getElementById('tourOverlay').hidden = false;
+  renderTourStep();
+}
+
+function endTour() {
+  tourActive = false;
+  state.tourSeen = true;
+  persist();
+  document.getElementById('tourOverlay').hidden = true;
+  document.getElementById('tourHighlight').hidden = true;
+}
+
+function renderTourStep() {
+  const steps = t('tourSteps');
+  if (!Array.isArray(steps) || steps.length === 0) return;
+  const idx = Math.max(0, Math.min(tourStepIdx, steps.length - 1));
+  tourStepIdx = idx;
+  const step = steps[idx];
+
+  document.getElementById('tourStepCount').textContent = `${idx + 1} / ${steps.length}`;
+  document.getElementById('tourTitle').textContent = step.title;
+  document.getElementById('tourBody').textContent = step.body;
+
+  const dots = document.getElementById('tourDots');
+  dots.innerHTML = steps.map((_, i) => `<span class="tour-dot ${i === idx ? 'active' : ''}"></span>`).join('');
+
+  const prevBtn = document.getElementById('tourPrevBtn');
+  const nextBtn = document.getElementById('tourNextBtn');
+  prevBtn.disabled = idx === 0;
+  prevBtn.style.opacity = idx === 0 ? '0.45' : '1';
+  nextBtn.textContent = idx === steps.length - 1 ? t('finish') : t('next');
+
+  const hl = document.getElementById('tourHighlight');
+  const targetEl = step.target ? document.querySelector(step.target) : null;
+  if (targetEl && hl) {
+    const r = targetEl.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      hl.hidden = false;
+      hl.style.left = `${Math.max(4, r.left - 4)}px`;
+      hl.style.top = `${Math.max(4, r.top - 4)}px`;
+      hl.style.width = `${r.width + 8}px`;
+      hl.style.height = `${r.height + 8}px`;
+    } else {
+      hl.hidden = true;
+    }
+  } else if (hl) {
+    hl.hidden = true;
+  }
+}
+
+function initTourUI() {
+  document.getElementById('openTourBtn')?.addEventListener('click', () => startTour(0));
+  document.getElementById('tourSkipBtn')?.addEventListener('click', endTour);
+  document.getElementById('tourPrevBtn')?.addEventListener('click', () => {
+    if (tourStepIdx > 0) {
+      tourStepIdx -= 1;
+      renderTourStep();
+    }
+  });
+  document.getElementById('tourNextBtn')?.addEventListener('click', () => {
+    const steps = t('tourSteps') || [];
+    if (tourStepIdx < steps.length - 1) {
+      tourStepIdx += 1;
+      renderTourStep();
+    } else {
+      endTour();
+      showToast('✨ Happy studying!');
+    }
+  });
+}
+
+/* ==========================================================================
+   SUPABASE CLOUD AUTH & WORKSPACE SYNC
    ========================================================================== */
 
 function userToAccount(user) {
   if (!user) return null;
   const email = user.email || '';
   const name = user.user_metadata?.display_name || email.split('@')[0] || 'Study Desk';
-  return {
-    id: user.id,
-    name,
-    identifier: email,
-    isCloud: true,
-  };
+  return { id: user.id, name, identifier: email, isCloud: true };
 }
 
 function updateAccountPillUI() {
@@ -1355,12 +1935,10 @@ function updateAccountPillUI() {
     pill.classList.add('signed-in');
     avatar.textContent = (currentAccount.name || 'U').trim().slice(0, 1).toUpperCase();
     label.textContent = currentAccount.name;
-    pill.title = `${currentAccount.name} (${currentAccount.identifier}) · Supabase Cloud`;
   } else {
     pill.classList.remove('signed-in');
     avatar.textContent = '👤';
     label.textContent = t('signIn');
-    pill.title = t('signIn');
   }
 }
 
@@ -1372,21 +1950,17 @@ function setAuthTab(mode) {
   document.querySelectorAll('#authTabs .seg-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.authTab === mode);
   });
-  const signInForm = document.getElementById('signInForm');
-  const signUpForm = document.getElementById('signUpForm');
-  if (signInForm) signInForm.hidden = mode !== 'signin';
-  if (signUpForm) signUpForm.hidden = mode !== 'signup';
+  document.getElementById('signInForm').hidden = mode !== 'signin';
+  document.getElementById('signUpForm').hidden = mode !== 'signup';
 }
 
 function openAuthModal(defaultTab = 'signin') {
   setAuthTab(defaultTab);
-  const modal = document.getElementById('authModal');
-  if (modal) modal.hidden = false;
+  document.getElementById('authModal').hidden = false;
 }
 
 function closeAuthModal() {
-  const modal = document.getElementById('authModal');
-  if (modal) modal.hidden = true;
+  document.getElementById('authModal').hidden = true;
 }
 
 function openAccountModal() {
@@ -1394,7 +1968,6 @@ function openAccountModal() {
     openAuthModal('signin');
     return;
   }
-  const modal = document.getElementById('accountModal');
   document.getElementById('accountModalAvatar').textContent = (currentAccount.name || 'U').slice(0, 1).toUpperCase();
   document.getElementById('accountModalName').textContent = state.profile?.name || currentAccount.name;
   document.getElementById('accountModalIdentifier').textContent = `${currentAccount.identifier} · Supabase Cloud ☁️`;
@@ -1404,14 +1977,13 @@ function openAccountModal() {
     <div class="account-stat-box"><strong>${state.tasks.length}</strong><span>Tasks</span></div>
     <div class="account-stat-box"><strong>${state.notes.length}</strong><span>Notes</span></div>
     <div class="account-stat-box"><strong>${totalCards}</strong><span>Cards</span></div>
-    <div class="account-stat-box"><strong>${photos.length}</strong><span>Photos</span></div>
+    <div class="account-stat-box"><strong>${(state.customWindows || []).length}</strong><span>Custom</span></div>
   `;
-  if (modal) modal.hidden = false;
+  document.getElementById('accountModal').hidden = false;
 }
 
 function closeAccountModal() {
-  const modal = document.getElementById('accountModal');
-  if (modal) modal.hidden = true;
+  document.getElementById('accountModal').hidden = true;
 }
 
 async function reloadWorkspaceForCurrentAccount({ seedState = null } = {}) {
@@ -1434,6 +2006,9 @@ async function reloadWorkspaceForCurrentAccount({ seedState = null } = {}) {
             name: remote.workspace_state.profile?.name || remote.display_name || currentAccount.name,
           },
           music: { ...defaults.music, ...(remote.workspace_state.music || {}) },
+          customWindows: Array.isArray(remote.workspace_state.customWindows)
+            ? remote.workspace_state.customWindows
+            : [],
         };
         saveState(state, currentAccount.id);
       } else {
@@ -1444,14 +2019,14 @@ async function reloadWorkspaceForCurrentAccount({ seedState = null } = {}) {
       }
 
       const cloudPhotos = await fetchCloudPhotos(currentAccount.id);
-      const fallbackStarters = await loadAllPhotos('guest');
-      photos = cloudPhotos.length > 0 ? [...cloudPhotos, ...fallbackStarters.slice(0, 1)] : fallbackStarters;
+      const starters = await loadAllPhotos('guest');
+      photos = [...cloudPhotos, ...starters];
       setSaveDotState('ok', 'Cloud Synced ✓');
     } catch (err) {
-      console.warn('Could not load cloud workspace, falling back to cache:', err);
+      console.warn('Cloud load fallback:', err);
       state = loadState(currentAccount.id);
       photos = await loadAllPhotos(currentAccount.id);
-      setSaveDotState('error', 'Offline cache active');
+      setSaveDotState('error', 'Offline cache');
     }
   } else {
     state = loadState('guest');
@@ -1459,26 +2034,26 @@ async function reloadWorkspaceForCurrentAccount({ seedState = null } = {}) {
     setSaveDotState('ok', 'Saved locally');
   }
 
-  const deskIdx = photos.findIndex((p) => p.id === state.profile.deskPhotoId);
-  activePhotoIndex = deskIdx >= 0 ? deskIdx : 0;
   activeNoteId = state.notes[0]?.id || null;
   activeDeckId = state.decks[0]?.id || null;
   cardIndex = 0;
   cardFlipped = false;
   showHint = false;
 
-  applyTheme(state.theme || 'library');
+  applyTheme(state.theme || 'midnight');
   applyGlow(state.glow || 'radiant');
-  applyStaticI18n();
-  updateAccountPillUI();
-  updateGreeting();
+  applyLanguage();
+  applyDesktopWallpaper();
   updateTimerUI();
   loadMusicIntoPlayer(state.music.source, state.music.embedUrl, state.music.title);
-  renderPhotoWidget();
+
+  applyAllWindowRects();
+  renderWallpaperWidget();
   renderTasksWidget();
   renderNotesWidget();
   renderFlashcardsWidget();
   renderCalendarWidget();
+  renderCustomWindows();
 }
 
 function initAuthUI() {
@@ -1489,14 +2064,11 @@ function initAuthUI() {
 
   const showAuthErr = (msg) => {
     if (infoEl) infoEl.hidden = true;
-    if (!errEl) return;
     errEl.textContent = msg;
     errEl.hidden = false;
   };
-
   const showAuthInfo = (msg) => {
     if (errEl) errEl.hidden = true;
-    if (!infoEl) return;
     infoEl.textContent = msg;
     infoEl.hidden = false;
   };
@@ -1506,26 +2078,12 @@ function initAuthUI() {
     else openAuthModal('signin');
   });
 
-  document.getElementById('authCloseBtn')?.addEventListener('click', () => {
-    sessionStorage.setItem('maison_etude_guest_ok', '1');
-    closeAuthModal();
-  });
-  document.getElementById('continueGuestBtn')?.addEventListener('click', () => {
-    sessionStorage.setItem('maison_etude_guest_ok', '1');
-    closeAuthModal();
-    showToast('Using Guest Desk (saved on this browser)');
-  });
-  authModal?.addEventListener('click', (e) => {
-    if (e.target === authModal) {
-      sessionStorage.setItem('maison_etude_guest_ok', '1');
-      closeAuthModal();
-    }
-  });
+  document.getElementById('authCloseBtn')?.addEventListener('click', closeAuthModal);
+  document.getElementById('continueGuestBtn')?.addEventListener('click', closeAuthModal);
+  authModal?.addEventListener('click', (e) => { if (e.target === authModal) closeAuthModal(); });
 
   document.getElementById('accountCloseBtn')?.addEventListener('click', closeAccountModal);
-  accountModal?.addEventListener('click', (e) => {
-    if (e.target === accountModal) closeAccountModal();
-  });
+  accountModal?.addEventListener('click', (e) => { if (e.target === accountModal) closeAccountModal(); });
 
   document.querySelectorAll('#authTabs .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => setAuthTab(btn.dataset.authTab));
@@ -1533,16 +2091,13 @@ function initAuthUI() {
 
   document.getElementById('signInForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (errEl) errEl.hidden = true;
-    if (infoEl) infoEl.hidden = true;
-    const submitBtn = e.target.querySelector('button[type="submit"]');
+    errEl.hidden = true;
+    infoEl.hidden = true;
+    const btn = e.target.querySelector('button[type="submit"]');
     const fd = new FormData(e.target);
     try {
-      if (submitBtn) submitBtn.disabled = true;
-      const user = await cloudSignIn({
-        email: fd.get('identifier'),
-        password: fd.get('password'),
-      });
+      if (btn) btn.disabled = true;
+      const user = await cloudSignIn({ email: fd.get('identifier'), password: fd.get('password') });
       currentAccount = userToAccount(user);
       e.target.reset();
       closeAuthModal();
@@ -1551,37 +2106,27 @@ function initAuthUI() {
     } catch (err) {
       showAuthErr(err.message || 'Sign in failed.');
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (btn) btn.disabled = false;
     }
   });
 
   document.getElementById('signUpForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (errEl) errEl.hidden = true;
-    if (infoEl) infoEl.hidden = true;
-    const submitBtn = e.target.querySelector('button[type="submit"]');
+    errEl.hidden = true;
+    infoEl.hidden = true;
+    const btn = e.target.querySelector('button[type="submit"]');
     const fd = new FormData(e.target);
     const pw = String(fd.get('password') || '');
-    const cpw = String(fd.get('confirmPassword') || '');
-    if (pw !== cpw) {
+    if (pw !== String(fd.get('confirmPassword') || '')) {
       showAuthErr('Passwords do not match.');
       return;
     }
-    const importGuest = Boolean(fd.get('importGuest'));
-    const guestSnapshot = importGuest ? JSON.parse(JSON.stringify(state)) : null;
+    const guestSnapshot = fd.get('importGuest') ? JSON.parse(JSON.stringify(state)) : null;
     try {
-      if (submitBtn) submitBtn.disabled = true;
-      const result = await cloudSignUp({
-        name: fd.get('name'),
-        email: fd.get('identifier'),
-        password: pw,
-      });
+      if (btn) btn.disabled = true;
+      const result = await cloudSignUp({ name: fd.get('name'), email: fd.get('identifier'), password: pw });
       if (result.needsEmailConfirmation) {
-        showAuthInfo(
-          state.lang === 'fr'
-            ? 'Compte créé ! Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.'
-            : 'Account created! Please check your email inbox to confirm your address, then sign in.'
-        );
+        showAuthInfo('Account created! Check your email to confirm, then Sign In.');
         e.target.reset();
         return;
       }
@@ -1589,52 +2134,40 @@ function initAuthUI() {
       e.target.reset();
       closeAuthModal();
       await reloadWorkspaceForCurrentAccount({ seedState: guestSnapshot });
-      showToast(`Cloud account created! Welcome, ${currentAccount.name} ✨`);
+      showToast(`Welcome, ${currentAccount.name} ✨`);
     } catch (err) {
       showAuthErr(err.message || 'Could not create account.');
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (btn) btn.disabled = false;
     }
   });
 
   document.getElementById('cloudSyncNowBtn')?.addEventListener('click', async () => {
-    if (!currentAccount?.isCloud) return;
     await flushCloudSave();
-    showToast('Synced to Supabase Cloud! ☁️');
+    showToast('Synced to Supabase Cloud ☁️');
   });
 
   document.getElementById('signOutBtn')?.addEventListener('click', async () => {
-    try {
-      if (cloudSaveTimer) {
-        clearTimeout(cloudSaveTimer);
-        cloudSaveTimer = null;
-        await flushCloudSave();
-      }
-      await cloudSignOut();
-    } catch (err) {
-      console.warn('Sign out note:', err);
+    if (cloudSaveTimer) {
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = null;
+      await flushCloudSave();
     }
+    try { await cloudSignOut(); } catch {}
     currentAccount = null;
     closeAccountModal();
     await reloadWorkspaceForCurrentAccount();
     showToast('Signed out');
-    openAuthModal('signin');
   });
 
   document.getElementById('exportBackupBtn')?.addEventListener('click', () => {
-    const payload = {
-      app: 'maison-detude',
-      version: 2,
-      exportedAt: new Date().toISOString(),
-      account: currentAccount ? { name: currentAccount.name, identifier: currentAccount.identifier } : null,
-      state,
-      photos: photos.filter((p) => !p.isCloud),
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'www.studywithme', version: 2, state }, null, 2)], {
+      type: 'application/json',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `maison-detude-backup-${getTodayISO()}.json`;
+    a.download = `studywithme-backup-${getTodayISO()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Backup downloaded!');
@@ -1646,23 +2179,21 @@ function initAuthUI() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      if (!parsed.state) throw new Error('Invalid backup file');
+      const parsed = JSON.parse(await file.text());
+      if (!parsed.state) throw new Error('Invalid backup');
       state = { ...createDefaultState(), ...parsed.state };
       persist();
       if (currentAccount?.isCloud) await flushCloudSave();
       await reloadWorkspaceForCurrentAccount();
       closeAccountModal();
-      showToast('Backup restored & synced!');
+      showToast('Backup restored!');
     } catch {
-      showToast('Invalid backup JSON file.');
+      showToast('Invalid JSON backup.');
     } finally {
       e.target.value = '';
     }
   });
 
-  // Automatically pick up auth session changes (e.g., after email confirmation redirect)
   supabase.auth.onAuthStateChange(async (event, session) => {
     if (event === 'SIGNED_IN' && session?.user) {
       const nextAcc = userToAccount(session.user);
@@ -1686,25 +2217,19 @@ function initKeyboardShortcuts() {
   window.addEventListener('keydown', (e) => {
     const tag = document.activeElement?.tagName;
     if (e.key === 'Escape') {
+      if (tourActive) { endTour(); return; }
+      const cwm = document.getElementById('createWinModal');
+      if (cwm && !cwm.hidden) { cwm.hidden = true; return; }
       const auth = document.getElementById('authModal');
-      if (auth && !auth.hidden) {
-        sessionStorage.setItem('maison_etude_guest_ok', '1');
-        closeAuthModal();
-        return;
-      }
+      if (auth && !auth.hidden) { closeAuthModal(); return; }
       const acc = document.getElementById('accountModal');
-      if (acc && !acc.hidden) {
-        closeAccountModal();
-        return;
-      }
-      const lb = document.getElementById('photoLightbox');
-      if (lb && !lb.hidden) {
-        lb.hidden = true;
-        return;
-      }
-      if (expandedWidgetId) {
-        toggleExpandWidget(expandedWidgetId);
-        return;
+      if (acc && !acc.hidden) { closeAccountModal(); return; }
+      // Restore any maximized window on Esc
+      for (const id of Object.keys(state.windowLayout || {})) {
+        if (state.windowLayout[id]?.max) {
+          toggleMaximizeWindow(id);
+          return;
+        }
       }
     }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -1730,29 +2255,30 @@ async function bootstrap() {
     btn.addEventListener('click', () => applyTheme(btn.dataset.themeSet));
   });
 
-  // Glow intensity toggle (radiant -> soft -> off)
+  // Glow intensity toggle
   document.getElementById('glowToggleBtn')?.addEventListener('click', () => {
     const order = ['radiant', 'soft', 'off'];
-    const idx = order.indexOf(state.glow || 'radiant');
-    const next = order[(idx + 1) % order.length];
+    const next = order[(order.indexOf(state.glow || 'radiant') + 1) % order.length];
     applyGlow(next);
-    showToast(next === 'radiant' ? '✨ Radiant Glow' : next === 'soft' ? '✨ Soft Glow' : 'Glow Off');
   });
 
-  // Language toggle EN / FR
+  // 3-Language toggle: EN -> FR -> AR (العربية)
   document.getElementById('langToggleBtn')?.addEventListener('click', () => {
-    state.lang = state.lang === 'en' ? 'fr' : 'en';
+    const order = ['en', 'fr', 'ar'];
+    const next = order[(order.indexOf(state.lang || 'en') + 1) % order.length];
+    state.lang = next;
     persist();
-    applyStaticI18n();
-    updateAccountPillUI();
-    updateClock();
+    applyLanguage();
+    renderWallpaperWidget();
     renderTasksWidget();
     renderNotesWidget();
     renderFlashcardsWidget();
     renderCalendarWidget();
-    renderPhotoWidget();
-    showToast(state.lang === 'fr' ? 'Langue : Français' : 'Language: English');
+    showToast(next === 'ar' ? 'اللغة: العربية' : next === 'fr' ? 'Langue : Français' : 'Language: English');
   });
+
+  // Tidy / Arrange Windows
+  document.getElementById('tidyLayoutBtn')?.addEventListener('click', tidyAllWindows);
 
   // Topbar Focus Timer controls
   document.getElementById('topbarTimerToggle')?.addEventListener('click', toggleTimer);
@@ -1768,25 +2294,20 @@ async function bootstrap() {
     });
   });
 
-  // Widget expand / collapse controls
-  document.querySelectorAll('[data-expand-widget]').forEach((btn) => {
-    btn.addEventListener('click', () => toggleExpandWidget(btn.dataset.expandWidget));
-  });
-  document.getElementById('expandBackdrop')?.addEventListener('click', () => {
-    if (expandedWidgetId) toggleExpandWidget(expandedWidgetId);
+  // Built-in Dock Buttons
+  document.querySelectorAll('.desktop-dock [data-dock-win]').forEach((btn) => {
+    btn.addEventListener('click', () => toggleDockWindow(btn.dataset.dockWin));
   });
 
-  // Header widget buttons
-  document.getElementById('quickUploadPhotoBtn')?.addEventListener('click', () => {
-    document.getElementById('globalPhotoInput')?.click();
-  });
+  // Wallpaper Upload Input
   document.getElementById('globalPhotoInput')?.addEventListener('change', (e) => {
     if (e.target.files?.[0]) {
-      handlePhotoUpload(e.target.files[0]);
+      handleWallpaperUpload(e.target.files[0]);
       e.target.value = '';
     }
   });
 
+  // Tasks Filter
   document.querySelectorAll('#taskFilterSeg .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       taskFilter = btn.dataset.tfilter;
@@ -1794,8 +2315,10 @@ async function bootstrap() {
     });
   });
 
+  // Notes New Button
   document.getElementById('newNoteHeaderBtn')?.addEventListener('click', createNewNote);
 
+  // Flashcards Study/Edit Toggle
   document.querySelectorAll('#fcModeSeg .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       flashcardMode = btn.dataset.fcmode;
@@ -1805,6 +2328,7 @@ async function bootstrap() {
     });
   });
 
+  // Calendar Month Controls
   document.getElementById('calPrevBtn')?.addEventListener('click', () => {
     calMonth -= 1;
     if (calMonth < 0) { calMonth = 11; calYear -= 1; }
@@ -1823,20 +2347,27 @@ async function bootstrap() {
     renderCalendarWidget();
   });
 
-  initPointerGlow();
+  // Keep windows clamped nicely if the user resizes their browser window!
+  window.addEventListener('resize', () => {
+    for (const id of Object.keys(state.windowLayout || {})) {
+      applyWindowRect(id);
+    }
+    if (tourActive) renderTourStep();
+  });
+
   initAuthUI();
-  updateClock();
-  setInterval(updateClock, 15000);
-  initLightbox();
+  initCreateWindowModal();
+  initTourUI();
   initMusicWidget();
   initKeyboardShortcuts();
+  updateClock();
+  setInterval(updateClock, 15000);
 
-  // Load either Supabase cloud workspace or Guest local desk, then render all 6 widgets!
   await reloadWorkspaceForCurrentAccount();
 
-  // Prompt Sign In / Create Account on first visit when not signed in
-  if (!currentAccount && !sessionStorage.getItem('maison_etude_guest_ok')) {
-    openAuthModal('signin');
+  // Automatically show the step-by-step tutorial on first visit!
+  if (!state.tourSeen) {
+    startTour(0);
   }
 }
 
